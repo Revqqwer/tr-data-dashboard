@@ -1324,11 +1324,23 @@ def repair(since='2026-01', log=print) -> int:
     Yarım okumayı yazmamak için: toplam ağırlık önceki raporun hisse oranının en az %85'i (önceki yoksa ≥%50) olmalı.
     Vadeli satırları ve fon değeri de yazılır.
     """
+    try:
+        from sqlmodel import Session
+        from tefas_backend.database import engine
+        from tefas_api import stats_fund_codes
+        with Session(engine) as db:
+            prio, _, _ = stats_fund_codes(db)
+    except Exception:                                      # noqa: BLE001
+        prio = set()
     con = connect()
-    rows = con.execute("""SELECT r.fund_code, r.period, r.disclosure_index, r.published FROM kap_reports r
-                          WHERE r.period >= ? AND NOT EXISTS (SELECT 1 FROM kap_holdings h WHERE h.fund_code=r.fund_code AND h.period=r.period)
-                          ORDER BY r.period DESC""", (since,)).fetchall()
-    log(f'onarılacak boş rapor: {len(rows)}')
+    skip = ','.join('?' * len(_NO_STOCK_CLASSES))
+    rows = con.execute(f"""SELECT r.fund_code, r.period, r.disclosure_index, r.published FROM kap_reports r
+                          JOIN kap_funds f ON f.code = r.fund_code
+                          WHERE r.period >= ? AND COALESCE(f.fund_class, '') NOT IN ({skip})
+                            AND NOT EXISTS (SELECT 1 FROM kap_holdings h WHERE h.fund_code=r.fund_code AND h.period=r.period)
+                          ORDER BY r.period DESC""", (since, *_NO_STOCK_CLASSES)).fetchall()
+    rows.sort(key=lambda r: r[0] not in prio)              # İstatistikler fonları önce
+    log(f'onarılacak boş rapor: {len(rows)} ({sum(r[0] in prio for r in rows)} İstatistikler fonu)')
     fixed = 0
     for code, period, index, published in rows:
         try:
