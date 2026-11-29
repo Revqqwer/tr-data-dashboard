@@ -959,6 +959,38 @@ def history(budget_min=60, workers=2, log=print) -> int:
                max_new=3, mark_hist=True)
 
 
+def backfill(since='2026-01', budget_min=180, workers=1, log=print) -> int:
+    """
+    İstatistikler sayfasındaki fonların (aktif hisse yoğun, ~145 fon) `since` ayından bu yana EKSİK tüm aylık
+    raporlarını çeker. Normal akış yalnızca son ayları tutar; bu fonlar için yılbaşından beri içerik istendi.
+    Kaldığı yerden devam eder (var olan dönemler atlanır), monthly ile aynı kilidi kullanır.
+    """
+    if not _acquire_lock():
+        log('başka bir kap_funds süreci çalışıyor, çıkılıyor')
+        return -1
+    try:
+        from sqlmodel import Session
+        from tefas_backend.database import engine
+        from tefas_api import stats_fund_codes
+        with Session(engine) as db:
+            codes, _, _ = stats_fund_codes(db)
+        y, m = int(since[:4]), int(since[5:])
+        y2, m2 = (y, m + 1) if m < 12 else (y + 1, 1)
+        days = (date.today() - date(y2, m2, 1)).days + 3      # `since` ayının raporu ertesi ayın başında yayımlanır
+        con = connect()
+        known = {c for (c,) in con.execute('SELECT code FROM kap_funds')}
+        have = {}
+        for c, p in con.execute('SELECT fund_code, period FROM kap_reports WHERE period >= ?', (since,)):
+            have.setdefault(c, set()).add(p)
+        con.close()
+        log(f'backfill {since}→: {len(codes)} fon (KAP tablosunda {len(codes & known)}), '
+            f'şu an {sum(len(v) for k, v in have.items() if k in codes)} rapor var, {days} gün geriye bakılacak')
+        return run(days=days, budget_min=budget_min, workers=workers, only_codes=codes & known, log=log,
+                   do_discover=False)
+    finally:
+        _release_lock()
+
+
 def expected_period(today=None) -> str:
     """Bugün itibarıyla tamamlanmış olması beklenen son rapor ayı.
     Raporlar ayın ~8'inde yayımlanır; ayın 12'sinden itibaren geçen ay beklenir, öncesinde bir önceki ay."""
@@ -1058,7 +1090,7 @@ def status() -> dict:
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history'])
+    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history', 'backfill'])
     ap.add_argument('arg', nargs='?')
     ap.add_argument('--days', type=int, default=130)
     ap.add_argument('--budget', type=int, default=60, help='dakika')
@@ -1080,6 +1112,9 @@ if __name__ == '__main__':
         history(a.budget, a.workers)
     elif a.cmd == 'reparse':
         reparse(a.budget, a.workers)
+    elif a.cmd == 'backfill':                     # python kap_funds.py backfill 2026-01 --budget 180 --workers 1
+        backfill(a.arg or '2026-01', a.budget, a.workers)
+        print(status())
     elif a.cmd == 'fund':
         run(a.days, a.budget, 1, only_codes={a.arg.upper()})
         print(status())

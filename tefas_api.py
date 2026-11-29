@@ -701,6 +701,82 @@ def _get_bist100_daily(n_bars: int = 2000) -> dict:
     return data or _BIST_CACHE["data"]
 
 
+def stats_fund_codes(db):
+    """İstatistikler sayfasının fon evreni (aktif yönetilen hisse yoğun fonlar).
+    Döner: (kodlar, {kod: ad}, hariç tutulanlar listesi). kap_funds.py backfill de bunu kullanır."""
+    wl = load_stats_funds()
+    if wl:
+        codes = set(wl)  # elle seçilmiş liste kategoriyi ezer
+    else:
+        codes = set(db.exec(select(FundMeta.code).where(FundMeta.category == "Hisse Senedi Şemsiye Fonu")).all())
+    inc_set = set(load_stats_include())
+    codes |= inc_set  # kategoride olmasa da elle eklenenleri dahil et
+    if not codes:
+        return set(), {}, []
+    meta_rows = db.exec(
+        select(FundMeta.code, FundMeta.fname, FundMeta.fund_type).where(FundMeta.code.in_(list(codes)))  # type: ignore
+    ).all()
+    names = {c: fn for c, fn, ft in meta_rows}
+    ftype = {c: (ft or "").upper() for c, fn, ft in meta_rows}
+
+    # ── Hariç tutma: isim ("YABANCI HİSSE SENEDİ FONU") + fon tipi (EMK) + elle çıkarılanlar ──
+    excl_phrases = [_norm_name(p) for p in load_stats_exclude()]
+    excl_types = {t.upper() for t in _STATS_EXCLUDE_TYPES}
+    excl_codes = set(load_stats_exclude_codes())
+    excluded_list = []
+    drop = set()
+    for c in list(codes):
+        if c in inc_set:
+            continue  # elle eklenen fonlar asla elenmez
+        nm = _norm_name(names.get(c) or "")
+        if (c in excl_codes) or (excl_phrases and any(p in nm for p in excl_phrases)) or (ftype.get(c) in excl_types):
+            drop.add(c)
+            excluded_list.append({"code": c, "name": names.get(c) or c})
+    codes -= drop
+    excluded_list.sort(key=lambda x: x["code"])
+    return codes, names, excluded_list
+
+
+@tefas_bp.route("/api/stats/fund-return")
+def stats_fund_return():
+    """Tek fonun seçili dönemdeki günlük kümülatif getirisi + aynı dönem BIST100 (İstatistikler'de fona tıklayınca).
+    Fon NAV[D] ile BIST'in bir önceki işlem günü kapanışı eşlenir (beat-bist ile aynı kural)."""
+    import bisect
+    code = (request.args.get("code") or "").strip().upper()
+    s, e = _parse_date(request.args.get("start")), _parse_date(request.args.get("end"))
+    if not code or not s or not e:
+        return jsonify({"error": "code, start, end gerekli"}), 400
+    with Session(engine) as db:
+        rows = db.exec(
+            select(FundDaily.trade_date, FundDaily.price).where(
+                FundDaily.code == code, FundDaily.price.isnot(None),      # type: ignore
+                FundDaily.trade_date >= s, FundDaily.trade_date <= e,
+            ).order_by(FundDaily.trade_date)
+        ).all()
+    rows = [(d, p) for d, p in rows if p]
+    if len(rows) < 2:
+        return jsonify({"code": code, "series": []})
+    bist = {}
+    for ds, v in _get_bist100_daily().items():
+        try:
+            bist[datetime.date.fromisoformat(ds)] = v
+        except Exception:
+            continue
+    bdays = sorted(bist)
+
+    def bist_before(d):                      # d'den önceki son BIST kapanışı
+        i = bisect.bisect_left(bdays, d) - 1
+        return bist[bdays[i]] if i >= 0 else None
+
+    p0, b0 = rows[0][1], bist_before(rows[0][0])
+    series = []
+    for d, p in rows:
+        b = bist_before(d)
+        series.append({"date": d.isoformat(), "fund": round((p / p0 - 1) * 100, 2),
+                       "bist": round((b / b0 - 1) * 100, 2) if b and b0 else None, "price": p})
+    return jsonify({"code": code, "series": series})
+
+
 @tefas_bp.route("/api/stats/beat-bist")
 def stats_beat_bist():
     """Seçilen dönemde BIST100'ün getirisini geçen Hisse Yoğun fon sayısı serisi + liste."""
@@ -728,38 +804,10 @@ def stats_beat_bist():
         if not (s and e):
             return jsonify(empty)
 
-        wl = load_stats_funds()
-        if wl:
-            codes = set(wl)  # elle seçilmiş liste kategoriyi ezer
-        else:
-            codes = set(db.exec(select(FundMeta.code).where(FundMeta.category == CAT)).all())
-        inc_set = set(load_stats_include())
-        codes |= inc_set  # kategoride olmasa da elle eklenenleri dahil et
+        codes, names, excluded_list = stats_fund_codes(db)
         if not codes:
             return jsonify({**empty, "start": s.isoformat(), "end": e.isoformat(),
                             "note": "Hisse Yoğun fon bulunamadı."})
-
-        meta_rows = db.exec(
-            select(FundMeta.code, FundMeta.fname, FundMeta.fund_type).where(FundMeta.code.in_(list(codes)))  # type: ignore
-        ).all()
-        names = {c: fn for c, fn, ft in meta_rows}
-        ftype = {c: (ft or "").upper() for c, fn, ft in meta_rows}
-
-        # ── Hariç tutma: isim ("YABANCI HİSSE SENEDİ FONU") + fon tipi (EMK) ──
-        excl_phrases = [_norm_name(p) for p in load_stats_exclude()]
-        excl_types = {t.upper() for t in _STATS_EXCLUDE_TYPES}
-        excl_codes = set(load_stats_exclude_codes())
-        excluded_list = []
-        drop = set()
-        for c in list(codes):
-            if c in inc_set:
-                continue  # elle eklenen fonlar asla elenmez
-            nm = _norm_name(names.get(c) or "")
-            if (c in excl_codes) or (excl_phrases and any(p in nm for p in excl_phrases)) or (ftype.get(c) in excl_types):
-                drop.add(c)
-                excluded_list.append({"code": c, "name": names.get(c) or c})
-        codes -= drop
-        excluded_list.sort(key=lambda x: x["code"])
 
         rows = db.exec(
             select(FundDaily.code, FundDaily.trade_date, FundDaily.price, FundDaily.investors).where(
