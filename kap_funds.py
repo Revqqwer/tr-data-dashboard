@@ -427,6 +427,72 @@ _FUT_ROW = re.compile(r'^(F_[A-Z0-9]+)\s+TL\s+\S+\s+([\d.]+,\d+)\s+([\d.]+,\d+)\
 _FUT_CODE = re.compile(r'^F_([A-Z]+?\d*?)(\d{2})(\d{2})(?:N\d+)?$')      # F_AKBNK0726 / F_BIMAS0726N1 / F_XU0300826
 
 
+_FUT_PAREN = re.compile(r'F_[A-Z0-9]+\s*\((UZUN|KISA|KıSA|KİSA)\)', re.I)
+
+
+def _undouble(t: str) -> str:
+    """Kalın yazı PDF'te harfleri ikiler: '2255,,0000' → '25,00'."""
+    return t[::2] if len(t) >= 4 and len(t) % 2 == 0 and t[::2] == t[1::2] else t
+
+
+def _parse_derivs_rows(pdf_bytes: bytes) -> list:
+    """
+    Ziraat/Ünlü tipi raporlar: 'O) VİOP İŞLEMLERİ' altında tek satır
+      'TRY Uzun 31.12.2026 62 F_XU0301226 (UZUN) 0,00 0 25,00 14.336,08 30.10.2026 0,00 0,00 14.108,00 3.527.000,00 ...'
+    (62 = vadeye kalan gün; kontrat = ilk sıfır olmayan sayı; uzlaşma = işlem tarihinden sonraki ilk sıfır olmayan sayı).
+    Metin katmanında sütunlar dağıldığı için pdfplumber kelime koordinatlarıyla satır kurulur.
+    Nominal = kontrat × uzlaşma × çarpan (endeks 10, pay 100).
+    """
+    import pdfplumber
+    out = []
+    with _heavy_lock, pdfplumber.open(io.BytesIO(pdf_bytes)) as p:
+        for pg in p.pages:
+            ws = pg.extract_words()
+            for h in [w for w in ws if w['text'].startswith('F_')]:
+                row = [_undouble(w['text']) for w in sorted((w for w in ws if abs(w['top'] - h['top']) < 4), key=lambda w: w['x0'])]
+                i = row.index(_undouble(h['text']))
+                side_tok = (row[i + 1] if i + 1 < len(row) else '').upper().replace('İ', 'I').replace('ı', 'I')
+                side = 'long' if 'UZUN' in side_tok else ('short' if 'KISA' in side_tok else None)
+                if side is None:
+                    continue
+                rest = row[i + 2:]
+                nums, date_seen, settle = [], False, None
+                for t in rest:
+                    m = re.match(r'^([\d.,]+?)(\d{2}[./]\d{2}[./]\d{2,4})?$', t)
+                    if not m:
+                        continue
+                    try:
+                        v = _num_auto(m.group(1)) if m.group(1) else None
+                    except ValueError:
+                        v = None
+                    if date_seen and v and settle is None and not re.fullmatch(r'\d{2}[./]\d{2}[./]\d{2,4}', t):
+                        settle = v
+                    if m.group(2) or re.fullmatch(r'\d{2}[./]\d{2}[./]\d{2,4}', t):
+                        date_seen = True
+                    elif v is not None and not date_seen:
+                        nums.append(v)
+                contracts = next((v for v in nums if v), None)
+                code = row[i]
+                cm = _FUT_CODE.match(code)
+                if not (contracts and settle and cm):
+                    continue
+                und = cm.group(1)
+                mult = 10 if und.startswith('X') else 100
+                out.append({'contract': code, 'underlying': und, 'expiry': f'20{cm.group(3)}-{cm.group(2)}', 'side': side,
+                            'contracts': contracts, 'price': None, 'settle': settle, 'notional': contracts * settle * mult})
+    return out
+
+
+def _derivs_all(lines, pdf_bytes) -> list:
+    ds = _parse_derivs(lines)
+    if not ds and pdf_bytes and any(_FUT_PAREN.search(l) for l in lines):
+        try:
+            ds = _parse_derivs_rows(pdf_bytes)
+        except Exception:                                  # noqa: BLE001
+            ds = []
+    return ds
+
+
 def _parse_derivs(lines) -> list:
     """Vadeli (futures) pozisyonları. Yön, tablodaki 'Kısa' / 'Uzun' alt başlığından okunur."""
     out, side = [], None
@@ -762,7 +828,7 @@ def parse_report(pdf_bytes: bytes) -> dict:
         holdings.append(a)
     holdings.sort(key=lambda x: -x['weight_pct'])
     return {'fund_value': _fund_value(lines, num), 'stock_pct': sum(h['weight_pct'] for h in holdings), 'holdings': holdings,
-            'derivs': _parse_derivs(lines)}
+            'derivs': _derivs_all(lines, pdf_bytes)}
 
 
 def parse_disclosure(disclosure_index: int) -> dict:
@@ -1073,11 +1139,12 @@ def derivs(since='2026-01', budget_min=120, log=print, lock=True) -> int:
             if time.time() > deadline or not _mem_ok(log):
                 break
             try:
-                lines = _pdf_lines(report_pdf(index))
+                pdf = report_pdf(index)
+                lines = _pdf_lines(pdf)
             except Exception as e:                         # noqa: BLE001
                 log(f'  ! {code} {period}: {str(e)[:100]}')
                 continue
-            ds = _parse_derivs(lines)
+            ds = _derivs_all(lines, pdf)
             con.execute('DELETE FROM kap_derivs WHERE fund_code=? AND period=?', (code, period))
             con.executemany('INSERT OR REPLACE INTO kap_derivs VALUES (?,?,?,?,?,?,?,?,?,?)',
                             [(code, period, d['contract'], d['underlying'], d['expiry'], d['side'], d['contracts'], d['price'],
