@@ -1432,6 +1432,8 @@ def repair(since='2026-01', log=print, budget_min=None) -> int:
                     agg = _parse_text_rows(ol)
         except Exception as e:                             # noqa: BLE001
             log(f'  ! {code} {period}: {str(e)[:80]}')
+            con.execute('UPDATE kap_reports SET repair_ver=NULL WHERE fund_code=? AND period=?', (code, period))
+            con.commit()                                   # geçici ağ hatası: sonra yeniden denensin
             continue
         if not agg:
             continue
