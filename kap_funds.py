@@ -1387,7 +1387,7 @@ def derivs(since='2026-01', budget_min=120, log=print, lock=True) -> int:
             _release_lock()
 
 
-def repair(since='2026-01', log=print) -> int:
+def repair(since='2026-01', log=print, budget_min=None) -> int:
     """
     Hisse listesi boş kalan raporları (Eki 2026 düzen değişiklikleri) _parse_blocks ile yeniden dener.
     Yarım okumayı yazmamak için: toplam ağırlık önceki raporun hisse oranının en az %85'i (önceki yoksa ≥%50) olmalı.
@@ -1410,8 +1410,14 @@ def repair(since='2026-01', log=print) -> int:
                           ORDER BY r.period DESC""", (since, *_NO_STOCK_CLASSES)).fetchall()
     rows.sort(key=lambda r: r[0] not in prio)              # İstatistikler fonları önce
     log(f'onarılacak boş rapor: {len(rows)} ({sum(r[0] in prio for r in rows)} İstatistikler fonu)')
-    fixed = 0
+    fixed = done = 0
+    deadline = time.time() + budget_min * 60 if budget_min else None
     for code, period, index, published in rows:
+        if (deadline and time.time() > deadline) or not _mem_ok(log):
+            break
+        done += 1
+        if done % 25 == 0:
+            log(f'repair {done}/{len(rows)}, {fixed} onarıldı')
         try:
             pdf = report_pdf(index)
             lines = _pdf_lines(pdf)
@@ -1532,6 +1538,9 @@ def _monthly(budget_min, workers, log) -> int:
         remaining = budget_min - (time.time() - t0) / 60
     if left == 0 and remaining > 1:                       # vadeli (VİOP) bölümü okunmamış raporlar
         left = derivs(budget_min=remaining, log=log, lock=False)
+        remaining = budget_min - (time.time() - t0) / 60
+    if left == 0 and remaining > 1:                       # hisse listesi boş kalan raporlar (yeni düzenler / OCR)
+        repair(log=log, budget_min=remaining)
     return left
 
 
@@ -1576,7 +1585,7 @@ if __name__ == '__main__':
         backfill(a.arg or '2026-01', a.budget, a.workers)
         print(status())
     elif a.cmd == 'repair':                       # python kap_funds.py repair 2026-01
-        repair(a.arg or '2026-01')
+        repair(a.arg or '2026-01', budget_min=a.budget)
     elif a.cmd == 'derivs':                       # python kap_funds.py derivs 2026-01 --budget 180
         derivs(a.arg or '2026-01', a.budget)
     elif a.cmd == 'fund':
