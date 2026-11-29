@@ -1041,12 +1041,12 @@ def backfill(since='2026-01', budget_min=180, workers=1, log=print) -> int:
         _release_lock()
 
 
-def derivs(since='2026-01', budget_min=120, log=print) -> int:
+def derivs(since='2026-01', budget_min=120, log=print, lock=True) -> int:
     """
     Vadeli pozisyon (TÜREV/Futures) bölümü henüz okunmamış raporları (deriv_ver IS NULL) yeniden indirip yalnızca
     vadeli satırlarını + 'FON TOPLAM DEĞERİ' yedeğini yazar. Önce İstatistikler fonları, sonra kalanlar. Kaldığı yerden devam eder.
     """
-    if not _acquire_lock():
+    if lock and not _acquire_lock():
         log('başka bir kap_funds süreci çalışıyor, çıkılıyor')
         return -1
     try:
@@ -1093,7 +1093,8 @@ def derivs(since='2026-01', budget_min=120, log=print) -> int:
         log(f'derivs bitti: {done}/{len(rows)}, {with_d} raporda vadeli')
         return len(rows) - done
     finally:
-        _release_lock()
+        if lock:
+            _release_lock()
 
 
 def expected_period(today=None) -> str:
@@ -1177,6 +1178,9 @@ def _monthly(budget_min, workers, log) -> int:
         remaining = budget_min - (time.time() - t0) / 60
     if left == 0 and remaining > 1:                       # bekleyen fon kalmadıysa boş kalan raporları yeniden ayrıştır
         left = reparse(budget_min=remaining, workers=workers, log=log)
+        remaining = budget_min - (time.time() - t0) / 60
+    if left == 0 and remaining > 1:                       # vadeli (VİOP) bölümü okunmamış raporlar
+        left = derivs(budget_min=remaining, log=log, lock=False)
     return left
 
 
