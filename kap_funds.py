@@ -1079,7 +1079,8 @@ def connect():
     for ddl in ('ALTER TABLE kap_funds ADD COLUMN fund_class TEXT',
                 'ALTER TABLE kap_reports ADD COLUMN parse_ver INTEGER DEFAULT 1',
                 'ALTER TABLE kap_funds ADD COLUMN hist_checked TEXT',
-                'ALTER TABLE kap_reports ADD COLUMN deriv_ver INTEGER'):   # 1: vadeli bölümü de okundu
+                'ALTER TABLE kap_reports ADD COLUMN deriv_ver INTEGER',
+                'ALTER TABLE kap_reports ADD COLUMN repair_ver INTEGER'):   # 1: genel yedek ayrıştırıcı denendi   # 1: vadeli bölümü de okundu
         try:
             con.execute(ddl)
         except sqlite3.OperationalError:
@@ -1405,7 +1406,7 @@ def repair(since='2026-01', log=print, budget_min=None) -> int:
     skip = ','.join('?' * len(_NO_STOCK_CLASSES))
     rows = con.execute(f"""SELECT r.fund_code, r.period, r.disclosure_index, r.published FROM kap_reports r
                           JOIN kap_funds f ON f.code = r.fund_code
-                          WHERE r.period >= ? AND COALESCE(f.fund_class, '') NOT IN ({skip})
+                          WHERE r.period >= ? AND COALESCE(f.fund_class, '') NOT IN ({skip}) AND r.repair_ver IS NULL
                             AND NOT EXISTS (SELECT 1 FROM kap_holdings h WHERE h.fund_code=r.fund_code AND h.period=r.period)
                           ORDER BY r.period DESC""", (since, *_NO_STOCK_CLASSES)).fetchall()
     rows.sort(key=lambda r: r[0] not in prio)              # İstatistikler fonları önce
@@ -1418,6 +1419,8 @@ def repair(since='2026-01', log=print, budget_min=None) -> int:
         done += 1
         if done % 25 == 0:
             log(f'repair {done}/{len(rows)}, {fixed} onarıldı')
+        con.execute('UPDATE kap_reports SET repair_ver=1 WHERE fund_code=? AND period=?', (code, period))
+        con.commit()                                       # okunamasa da bir daha denenmesin (yeni düzen eklenirse sıfırlanır)
         try:
             pdf = report_pdf(index)
             lines = _pdf_lines(pdf)
