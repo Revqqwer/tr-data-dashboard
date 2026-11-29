@@ -1430,7 +1430,7 @@ def repair(since='2026-01', log=print) -> int:
         prev = con.execute('SELECT stock_pct FROM kap_reports WHERE fund_code=? AND period<? AND stock_pct>0 ORDER BY period DESC LIMIT 1',
                            (code, period)).fetchone()
         ok = (w >= prev[0] * 0.85) if prev else (w >= 50)
-        if not ok or w > 105:
+        if not ok or w > 99.5 or (not prev and len(agg) < 5):
             log(f'  ~ {code} {period}: {len(agg)} hisse %{w:.1f} (önceki %{prev[0] if prev else 0:.1f}) — eksik/şüpheli, yazılmadı')
             continue
         holdings = []
