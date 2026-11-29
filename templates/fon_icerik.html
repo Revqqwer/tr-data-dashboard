@@ -392,7 +392,9 @@ async function showFund(code) {
       ${d.prev ? (() => { const v = [...d.holdings, ...d.exited].map(h => h.delta_value || 0), buy = v.filter(x => x > 0).reduce((a, x) => a + x, 0), sell = v.filter(x => x < 0).reduce((a, x) => a + x, 0);
         return `<div class="stat"><div class="lbl">Aylık net alım / satım</div><div class="val ${cls(buy + sell)}">${tl(buy + sell, true)} TL</div>
           <div class="note"><span class="pos">+${tl(buy)}</span> alım · <span class="neg">${tl(sell, true)}</span> satım · Δ lot × dönem sonu fiyatı (yaklaşık)</div></div>`; })() : ''}
+      ${expStat(d.exposure)}
     </div>
+    ${expCard(d.exposure)}
     <div class="card"><h2>Ağırlık geçmişi — ilk 6 hisse</h2><div class="chartbox"><canvas id="fundChart"></canvas></div></div>
     <div class="card"><div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Portföydeki hisseler <span class="dim" id="holdCount" style="text-transform:none;letter-spacing:0"></span></h2>
       <input type="text" id="holdQ" placeholder="Hisse ara (kod / ad)" style="text-transform:uppercase"></div>
@@ -410,6 +412,69 @@ async function showFund(code) {
   });
   renderFundTable();
   $('holdQ').addEventListener('input', debounce(renderFundTable, 150));
+  const hx = (d.exposure && d.exposure.history || []).filter(h => h.parsed && h.spot_pct != null);
+  if ($('expChart') && hx.length) mk('expChart', {
+    type: 'bar',
+    data: {labels: hx.map(h => pname(h.period)), datasets: [
+      {label: 'Hisse (spot)', data: hx.map(h => h.spot_pct), backgroundColor: '#5aa9ff', stack: 's'},
+      {label: 'Uzun vadeli', data: hx.map(h => h.long_pct || 0), backgroundColor: '#22c55e', stack: 's'},
+      {label: 'Kısa vadeli', data: hx.map(h => -(h.short_pct || 0)), backgroundColor: '#ef4444', stack: 's'},
+      {label: 'Net hisse riski', type: 'line', data: hx.map(h => h.net_pct), borderColor: css('--gold'), backgroundColor: css('--gold'),
+       borderWidth: 2.5, pointRadius: 4, tension: .15}]},
+    options: {responsive: true, maintainAspectRatio: false, plugins: {legend: {labels: {color: css('--muted')}},
+      tooltip: {callbacks: {label: c => c.dataset.label + ': %' + f2(c.parsed.y)}}},
+      scales: {x: {stacked: true, ticks: {color: css('--muted')}, grid: {color: css('--grid')}},
+               y: {stacked: true, ticks: {color: css('--muted'), callback: v => '%' + v}, grid: {color: css('--grid')}}}}
+  });
+}
+// ── Hisse + vadeli (VİOP) birleşik pozisyon ────────────────────────────────
+function expLabel(net) {
+  if (net == null) return '';
+  const a = Math.abs(net);
+  return a < 15 ? 'piyasa nötr' : a < 50 ? 'kısmen korumalı' : net < 0 ? 'net kısa' : 'yönlü (korumasız)';
+}
+function expStat(x) {
+  if (!x || !x.parsed || !x.has) return '';
+  const s = x.summary;
+  return `<div class="stat"><div class="lbl">Net hisse riski (vadeli dahil)</div><div class="val">${s.net_pct == null ? '—' : '%' + f2(s.net_pct)}</div>
+    <div class="note">${expLabel(s.net_pct)} · hisse %${f2(s.spot_pct)}${s.short_pct ? ' · kısa vadeli −%' + f2(s.short_pct) : ''}${s.long_pct ? ' · uzun vadeli +%' + f2(s.long_pct) : ''}</div></div>`;
+}
+function expCard(x) {
+  if (!x) return '';
+  if (!x.parsed) return `<div class="card"><h2>Hisse + vadeli pozisyon</h2><div class="dim">Bu raporun VİOP vadeli bölümü henüz okunmadı; toplayıcı sırayla tüm raporları işliyor.</div></div>`;
+  const anyHist = (x.history || []).some(h => h.parsed && (h.fut_long || h.fut_short));
+  if (!x.has && !anyHist) return '';                       // vadeli kullanmayan fon: kart gösterme
+  const s = x.summary, P = v => v == null ? '—' : (v < 0 ? '−%' : '%') + f2(Math.abs(v));
+  const bar = (() => {                                    // spot (+) ve vadeli (−/+) tek çubukta
+    const sp = s.spot_pct || 0, lg = s.long_pct || 0, sh = s.short_pct || 0, mx = Math.max(sp + lg, sh, 1);
+    const w = v => (v / mx * 50).toFixed(1) + '%';
+    return `<div style="position:relative;height:26px;background:var(--grid);border-radius:6px;overflow:hidden;margin:10px 0 4px">
+      <div style="position:absolute;left:50%;top:0;bottom:0;width:${w(sp)};background:#5aa9ff" title="Hisse %${f2(sp)}"></div>
+      <div style="position:absolute;left:calc(50% + ${w(sp)});top:0;bottom:0;width:${w(lg)};background:#22c55e" title="Uzun vadeli %${f2(lg)}"></div>
+      <div style="position:absolute;right:50%;top:0;bottom:0;width:${w(sh)};background:#ef4444" title="Kısa vadeli %${f2(sh)}"></div>
+      <div style="position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--text)"></div></div>
+      <div class="dim" style="display:flex;justify-content:space-between;font-size:12px"><span>◀ kısa vadeli (koruma)</span><span>uzun: hisse + uzun vadeli ▶</span></div>`;
+  })();
+  const rows = x.rows || [];
+  return `<div class="card"><h2>Hisse + vadeli pozisyon — ${pname(FUND ? FUND.period : '')}</h2>
+    ${x.has ? `<div class="stats" style="margin-top:6px">
+      <div class="stat"><div class="lbl">Hisse (spot)</div><div class="val">${P(s.spot_pct)}</div><div class="note">${tl(s.spot)} TL</div></div>
+      <div class="stat"><div class="lbl">Kısa vadeli</div><div class="val neg">${s.short_pct ? '−%' + f2(s.short_pct) : '—'}</div><div class="note">${s.fut_short ? tl(s.fut_short) + ' TL nominal' : ''}</div></div>
+      <div class="stat"><div class="lbl">Uzun vadeli</div><div class="val pos">${s.long_pct ? '+%' + f2(s.long_pct) : '—'}</div><div class="note">${s.fut_long ? tl(s.fut_long) + ' TL nominal' : ''}</div></div>
+      <div class="stat"><div class="lbl">Net hisse riski</div><div class="val">${P(s.net_pct)}</div><div class="note">${expLabel(s.net_pct)}${s.hedge != null ? ' · korunma oranı %' + f2(s.hedge * 100) : ''}</div></div>
+    </div>${bar}
+    <div class="tscroll" style="margin-top:12px"><table><thead><tr><th>Dayanak</th><th class="r">Hisse değeri</th><th class="r">Vadeli nominal</th><th class="r">Net</th>
+      <th class="r">Hisse %</th><th class="r">Vadeli %</th><th class="r">Net %</th><th class="r">Korunma</th><th>Durum</th></tr></thead><tbody>
+      ${rows.map(r => `<tr><td class="${r.index ? '' : 'link'}" ${r.index ? '' : `data-code="${r.code}"`} title="${esc(r.name || '')}">${r.code}${r.index ? ' <span class="dim">(endeks)</span>' : ''}</td>
+        <td class="r">${r.spot ? tl(r.spot) : '—'}</td><td class="r ${cls(r.fut)}">${tl(r.fut, true)}</td><td class="r ${cls(r.net)}">${tl(r.net, true)}</td>
+        <td class="r">${r.spot_pct == null ? '—' : '%' + f2(r.spot_pct)}</td><td class="r ${cls(r.fut_pct)}">${P(r.fut_pct)}</td><td class="r ${cls(r.net_pct)}">${P(r.net_pct)}</td>
+        <td class="r">${r.hedge == null ? '—' : '%' + f2(r.hedge * 100)}</td>
+        <td>${r.index ? '<span class="dim">endeks koruması</span>' : r.hedge == null ? '<span class="dim">yalnız vadeli</span>' : Math.abs(1 - r.hedge) < 0.1 ? '<span class="pos">tam korumalı</span>' : r.hedge > 1.1 ? '<span class="neg">aşırı kısa</span>' : r.hedge > 0 ? 'kısmi koruma' : r.hedge < 0 ? 'kaldıraçlı uzun' : ''}</td></tr>`).join('')}
+      </tbody></table></div>` : `<div class="dim">Bu ay vadeli pozisyon yok (geçmiş aylarda vardı — aşağıdaki grafiğe bakın).</div>`}
+    <h2 style="margin-top:16px">Ay ay: hisse vs vadeli (fon büyüklüğüne oran)</h2><div class="chartbox"><canvas id="expChart"></canvas></div>
+    <div class="hint">Vadeli nominal = kontrat × uzlaşma fiyatı × çarpan (KAP raporundaki değer). Kısa vadeli, aynı hissedeki spot pozisyonun fiyat riskini sıfırlar:
+      hisse %88 + kısa vadeli −%87 ⇒ net hisse riski ≈ %1, yani fon piyasa yönünden bağımsızdır; getirisi baz farkı / vade primi ve nakit (teminat) faizinden gelir.
+      Korunma oranı = kısa vadeli ÷ hisse değeri. Endeks vadelisi (XU030) tüm portföyü korur, tek hisse ile eşleşmez.</div></div>`;
 }
 
 // ── Başlangıç ───────────────────────────────────────────────────────────────

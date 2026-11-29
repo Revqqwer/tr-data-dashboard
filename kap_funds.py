@@ -64,6 +64,13 @@ CREATE TABLE IF NOT EXISTS kap_holdings (
 );
 CREATE INDEX IF NOT EXISTS idx_kh_stock ON kap_holdings (stock, period);
 CREATE INDEX IF NOT EXISTS idx_kh_period ON kap_holdings (period);
+-- VİOP vadeli pozisyonları (rapordaki "TÜREV / Futures" bölümü). side: 'short' (Kısa) | 'long' (Uzun) | NULL (belirtilmemiş)
+CREATE TABLE IF NOT EXISTS kap_derivs (
+    fund_code TEXT NOT NULL, period TEXT NOT NULL, contract TEXT NOT NULL,
+    underlying TEXT, expiry TEXT, side TEXT, contracts REAL, price REAL, settle REAL, notional REAL,
+    PRIMARY KEY (fund_code, period, contract, side)
+);
+CREATE INDEX IF NOT EXISTS idx_kd_under ON kap_derivs (underlying, period);
 """
 
 _rate_lock = threading.Lock()
@@ -408,7 +415,43 @@ def _fund_value(lines, num):
                 return _num_auto(m.group(1))
             except ValueError:
                 return None
+    for ln in lines:                                     # "IV-FON TOPLAM DEĞERİ TABLOSU" → "FON TOPLAM DEĞERİ 333.612.732,89 100,00 %"
+        m = re.search(r'FON TOPLAM DE.ER.\s+([\d.]+,\d{2})\s+100', ln)
+        if m:
+            return _num_tr(m.group(1))
     return None
+
+
+# VİOP vadeli satırı: 'F_AKBNK0726 TL TRVXIST05JN1 3.150,00 79,470000 30/06/26 80105125 79,220000 24.954.300,00 ...'
+_FUT_ROW = re.compile(r'^(F_[A-Z0-9]+)\s+TL\s+\S+\s+([\d.]+,\d+)\s+([\d.]+,\d+)\s+\d{2}/\d{2}/\d{2,4}\s+\S+\s+([\d.]+,\d+)\s+([\d.]+,\d{2})')
+_FUT_CODE = re.compile(r'^F_([A-Z]+?\d*?)(\d{2})(\d{2})(?:N\d+)?$')      # F_AKBNK0726 / F_BIMAS0726N1 / F_XU0300826
+
+
+def _parse_derivs(lines) -> list:
+    """Vadeli (futures) pozisyonları. Yön, tablodaki 'Kısa' / 'Uzun' alt başlığından okunur."""
+    out, side = [], None
+    for ln in lines:
+        t = ln.strip()
+        u = t.upper().replace('İ', 'I').replace('ı', 'I')
+        if u in ('KISA', 'SHORT', 'KISA POZISYON'):
+            side = 'short'
+            continue
+        if u in ('UZUN', 'LONG', 'UZUN POZISYON'):
+            side = 'long'
+            continue
+        m = _FUT_ROW.match(t)
+        if not m:
+            continue
+        code = m.group(1)
+        cm = _FUT_CODE.match(code)
+        try:
+            out.append({'contract': code, 'underlying': cm.group(1) if cm else None,
+                        'expiry': f'20{cm.group(3)}-{cm.group(2)}' if cm else None, 'side': side,
+                        'contracts': _num_tr(m.group(2)), 'price': _num_tr(m.group(3)),
+                        'settle': _num_tr(m.group(4)), 'notional': _num_tr(m.group(5))})
+        except ValueError:
+            continue
+    return out
 
 
 # Şablon E (Aktif): tek satırda 'KOD ... ISIN nominal maliyet gg/aa/yy seans fiyat değer % % %'
@@ -718,7 +761,8 @@ def parse_report(pdf_bytes: bytes) -> dict:
         del a['cost_x_lot'], a['cost_lots']
         holdings.append(a)
     holdings.sort(key=lambda x: -x['weight_pct'])
-    return {'fund_value': _fund_value(lines, num), 'stock_pct': sum(h['weight_pct'] for h in holdings), 'holdings': holdings}
+    return {'fund_value': _fund_value(lines, num), 'stock_pct': sum(h['weight_pct'] for h in holdings), 'holdings': holdings,
+            'derivs': _parse_derivs(lines)}
 
 
 def parse_disclosure(disclosure_index: int) -> dict:
@@ -745,7 +789,8 @@ def connect():
     con.executescript(SCHEMA)
     for ddl in ('ALTER TABLE kap_funds ADD COLUMN fund_class TEXT',
                 'ALTER TABLE kap_reports ADD COLUMN parse_ver INTEGER DEFAULT 1',
-                'ALTER TABLE kap_funds ADD COLUMN hist_checked TEXT'):
+                'ALTER TABLE kap_funds ADD COLUMN hist_checked TEXT',
+                'ALTER TABLE kap_reports ADD COLUMN deriv_ver INTEGER'):   # 1: vadeli bölümü de okundu
         try:
             con.execute(ddl)
         except sqlite3.OperationalError:
@@ -760,11 +805,16 @@ def connect():
 
 def save_report(con, code: str, rep: dict, parsed: dict):
     con.execute('DELETE FROM kap_holdings WHERE fund_code=? AND period=?', (code, rep['period']))
-    con.execute('INSERT OR REPLACE INTO kap_reports (fund_code, period, disclosure_index, published, fund_value, stock_pct, parse_ver) VALUES (?,?,?,?,?,?,?)',
+    con.execute('DELETE FROM kap_derivs WHERE fund_code=? AND period=?', (code, rep['period']))
+    con.execute('INSERT OR REPLACE INTO kap_reports (fund_code, period, disclosure_index, published, fund_value, stock_pct, parse_ver, deriv_ver) '
+                'VALUES (?,?,?,?,?,?,?,1)',
                 (code, rep['period'], rep['index'], rep['published'], parsed['fund_value'], parsed['stock_pct'], PARSER_VERSION))
     con.executemany('INSERT INTO kap_holdings VALUES (?,?,?,?,?,?,?,?,?)',
                     [(code, rep['period'], h['stock'], h['isin'], h['name'], h['lots'], h['value'], h['weight_pct'], h['avg_cost'])
                      for h in parsed['holdings']])
+    con.executemany('INSERT OR REPLACE INTO kap_derivs VALUES (?,?,?,?,?,?,?,?,?,?)',
+                    [(code, rep['period'], d['contract'], d['underlying'], d['expiry'], d['side'], d['contracts'], d['price'],
+                      d['settle'], d['notional']) for d in parsed.get('derivs', [])])
 
 
 def discover(con, log=print):
@@ -991,6 +1041,61 @@ def backfill(since='2026-01', budget_min=180, workers=1, log=print) -> int:
         _release_lock()
 
 
+def derivs(since='2026-01', budget_min=120, log=print) -> int:
+    """
+    Vadeli pozisyon (TÜREV/Futures) bölümü henüz okunmamış raporları (deriv_ver IS NULL) yeniden indirip yalnızca
+    vadeli satırlarını + 'FON TOPLAM DEĞERİ' yedeğini yazar. Önce İstatistikler fonları, sonra kalanlar. Kaldığı yerden devam eder.
+    """
+    if not _acquire_lock():
+        log('başka bir kap_funds süreci çalışıyor, çıkılıyor')
+        return -1
+    try:
+        try:
+            from sqlmodel import Session
+            from tefas_backend.database import engine
+            from tefas_api import stats_fund_codes
+            with Session(engine) as db:
+                prio, _, _ = stats_fund_codes(db)
+        except Exception:                                  # noqa: BLE001
+            prio = set()
+        con = connect()
+        skip = ','.join('?' * len(_NO_STOCK_CLASSES))
+        rows = con.execute(f"""
+            SELECT r.fund_code, r.period, r.disclosure_index, r.fund_value
+            FROM kap_reports r JOIN kap_funds f ON f.code = r.fund_code
+            WHERE r.deriv_ver IS NULL AND r.period >= ? AND COALESCE(f.fund_class, '') NOT IN ({skip})
+            ORDER BY r.period DESC, r.fund_code""", (since, *_NO_STOCK_CLASSES)).fetchall()
+        rows.sort(key=lambda r: (r[0] not in prio,))       # stabil: öncelikli fonlar başa
+        log(f'vadeli bölümü okunacak rapor: {len(rows)} ({sum(r[0] in prio for r in rows)} İstatistikler fonu)')
+        deadline = time.time() + budget_min * 60
+        done = with_d = 0
+        for code, period, index, fv in rows:
+            if time.time() > deadline or not _mem_ok(log):
+                break
+            try:
+                lines = _pdf_lines(report_pdf(index))
+            except Exception as e:                         # noqa: BLE001
+                log(f'  ! {code} {period}: {str(e)[:100]}')
+                continue
+            ds = _parse_derivs(lines)
+            con.execute('DELETE FROM kap_derivs WHERE fund_code=? AND period=?', (code, period))
+            con.executemany('INSERT OR REPLACE INTO kap_derivs VALUES (?,?,?,?,?,?,?,?,?,?)',
+                            [(code, period, d['contract'], d['underlying'], d['expiry'], d['side'], d['contracts'], d['price'],
+                              d['settle'], d['notional']) for d in ds])
+            nfv = fv if fv else _fund_value(lines, None)
+            con.execute('UPDATE kap_reports SET deriv_ver=1, fund_value=? WHERE fund_code=? AND period=?', (nfv, code, period))
+            con.commit()
+            done += 1
+            with_d += bool(ds)
+            if done % 25 == 0:
+                log(f'derivs {done}/{len(rows)}, {with_d} raporda vadeli var')
+        con.close()
+        log(f'derivs bitti: {done}/{len(rows)}, {with_d} raporda vadeli')
+        return len(rows) - done
+    finally:
+        _release_lock()
+
+
 def expected_period(today=None) -> str:
     """Bugün itibarıyla tamamlanmış olması beklenen son rapor ayı.
     Raporlar ayın ~8'inde yayımlanır; ayın 12'sinden itibaren geçen ay beklenir, öncesinde bir önceki ay."""
@@ -1090,7 +1195,7 @@ def status() -> dict:
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history', 'backfill'])
+    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history', 'backfill', 'derivs'])
     ap.add_argument('arg', nargs='?')
     ap.add_argument('--days', type=int, default=130)
     ap.add_argument('--budget', type=int, default=60, help='dakika')
@@ -1115,6 +1220,8 @@ if __name__ == '__main__':
     elif a.cmd == 'backfill':                     # python kap_funds.py backfill 2026-01 --budget 180 --workers 1
         backfill(a.arg or '2026-01', a.budget, a.workers)
         print(status())
+    elif a.cmd == 'derivs':                       # python kap_funds.py derivs 2026-01 --budget 180
+        derivs(a.arg or '2026-01', a.budget)
     elif a.cmd == 'fund':
         run(a.days, a.budget, 1, only_codes={a.arg.upper()})
         print(status())

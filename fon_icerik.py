@@ -631,8 +631,82 @@ def fund_detail(code: str, period: str = None) -> dict:
         weights = {}
         for r in con.execute('SELECT period, stock, weight_pct FROM kap_holdings WHERE fund_code=?', (code,)):
             weights.setdefault(r['stock'], {})[r['period']] = r['weight_pct']
+        fund_size = _fund_sizes(con, per).get(code)
         return {'empty': False, 'fund': {'code': f['code'], 'name': f['name'], 'type': f['type'], 'fclass': classify(f['name'])}, 'period': per, 'prev': prev,
-                'fund_size': _fund_sizes(con, per).get(code),
-                'periods': periods, 'reports': [dict(r) for r in rep], 'holdings': holdings, 'exited': exited, 'weights': weights}
+                'fund_size': fund_size,
+                'periods': periods, 'reports': [dict(r) for r in rep], 'holdings': holdings, 'exited': exited, 'weights': weights,
+                'exposure': _exposure(con, code, per, holdings, fund_size, rep)}
     finally:
         con.close()
+
+
+def _exposure(con, code, per, holdings, fund_size, rep) -> dict:
+    """
+    Hisse (spot) pozisyonu ile VİOP vadeli pozisyonunun birlikte görünümü.
+    Vadeli nominal = kontrat × uzlaşma fiyatı × çarpan (rapordaki 'değer'); kısa = negatif.
+      • hisse bazında: spot değer, vadeli nominal, net değer, korunma oranı (= −vadeli / spot)
+      • fon bazında: hisse %, uzun vadeli %, kısa vadeli %, net hisse riski % (fon büyüklüğüne göre)
+      • ay ay geçmiş: aynı oranlar (hedge'in zaman içinde nasıl değiştiği)
+    Vadeli bölümü henüz okunmamış raporlarda 'parsed'=False döner (veri yok ≠ vadeli yok).
+    """
+    try:
+        drows = con.execute('SELECT period, contract, underlying, expiry, side, contracts, price, settle, notional '
+                            'FROM kap_derivs WHERE fund_code=?', (code,)).fetchall()
+        dver = {r[0]: r[1] for r in con.execute('SELECT period, deriv_ver FROM kap_reports WHERE fund_code=?', (code,))}
+    except sqlite3.Error:
+        return {'parsed': False}
+    by_per = {}
+    for r in drows:
+        by_per.setdefault(r['period'], []).append(r)
+
+    def sgn(d):
+        return -1 if d['side'] == 'short' else (1 if d['side'] == 'long' else 0)
+
+    cur = by_per.get(per, [])
+    spot = {h['code']: h['value'] or 0 for h in holdings}
+    names = {h['code']: h['name'] for h in holdings}
+    fut = {}
+    for d in cur:
+        u = d['underlying'] or d['contract']
+        fut[u] = fut.get(u, 0) + sgn(d) * (d['notional'] or 0)
+    rows = []
+    for u in sorted(set(spot) | set(fut), key=lambda x: -(abs(spot.get(x, 0)) + abs(fut.get(x, 0)))):
+        s, fv = spot.get(u, 0), fut.get(u, 0)
+        if not fv and u not in fut:
+            continue                                     # vadelisi olmayan hisse: tabloyu şişirme (ana tabloda zaten var)
+        rows.append({'code': u, 'name': names.get(u), 'index': u.startswith('XU') or u.startswith('X0'),
+                     'spot': s, 'fut': fv, 'net': s + fv,
+                     'hedge': (-fv / s) if s > 0 else None,
+                     'spot_pct': s / fund_size * 100 if fund_size else None,
+                     'fut_pct': fv / fund_size * 100 if fund_size else None,
+                     'net_pct': (s + fv) / fund_size * 100 if fund_size else None})
+    contracts = [{'contract': d['contract'], 'underlying': d['underlying'], 'expiry': d['expiry'], 'side': d['side'],
+                  'contracts': d['contracts'], 'price': d['price'], 'settle': d['settle'],
+                  'notional': d['notional'], 'pct': (d['notional'] or 0) / fund_size * 100 if fund_size else None}
+                 for d in sorted(cur, key=lambda x: -(x['notional'] or 0))]
+
+    def summ(dlist, spot_total, size):
+        lg = sum(d['notional'] or 0 for d in dlist if d['side'] == 'long')
+        sh = sum(d['notional'] or 0 for d in dlist if d['side'] == 'short')
+        unk = sum(d['notional'] or 0 for d in dlist if d['side'] not in ('long', 'short'))
+        p = (lambda v: v / size * 100) if size else (lambda v: None)
+        return {'spot': spot_total, 'fut_long': lg, 'fut_short': sh, 'fut_unknown': unk, 'net': spot_total + lg - sh,
+                'spot_pct': p(spot_total), 'long_pct': p(lg), 'short_pct': p(sh), 'net_pct': p(spot_total + lg - sh),
+                'hedge': (sh - lg) / spot_total if spot_total > 0 else None}
+
+    total_spot = sum(spot.values())
+    out = {'parsed': bool(dver.get(per)), 'has': bool(cur), 'summary': summ(cur, total_spot, fund_size),
+           'rows': rows, 'contracts': contracts}
+    # ay ay geçmiş (fon büyüklüğü: KAP fund_value, yoksa hisse toplamı ÷ hisse oranı)
+    sv = {r[0]: r[1] for r in con.execute('SELECT period, SUM(value) FROM kap_holdings WHERE fund_code=? GROUP BY period', (code,))}
+    hist = []
+    for r in sorted(rep, key=lambda x: x['period']):
+        p = r['period']
+        size = r['fund_value'] if r['fund_value'] else ((sv.get(p) or 0) / (r['stock_pct'] / 100) if r['stock_pct'] and r['stock_pct'] > 1 else None)
+        if p == per and fund_size:
+            size = fund_size
+        s = summ(by_per.get(p, []), sv.get(p) or 0, size)
+        s.update({'period': p, 'parsed': bool(dver.get(p))})
+        hist.append(s)
+    out['history'] = hist
+    return out
