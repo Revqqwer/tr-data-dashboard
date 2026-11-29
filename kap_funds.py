@@ -419,6 +419,15 @@ def _fund_value(lines, num):
         m = re.search(r'FON TOPLAM DE.ER.\s+([\d.]+,\d{2})\s+100', ln)
         if m:
             return _num_tr(m.group(1))
+    for ln in lines:                                     # "E - FON TOPLAM DEĞERİ : 903.961.208,600" / "FON TOPLAM DEĞERİ 204,005,290.87"
+        m = re.search(r'(?:FON TOPLAM DE.ER.|TOPLAM DE.ER/NET VARLIK(?: DE.ER.)?)\s*:?\s*(\d{1,3}(?:[.,]\d{3})+[.,]\d{2,3})\s*$', ln.strip())
+        if m:
+            try:
+                v = _num_auto(m.group(1))
+                if v > 1000:
+                    return v
+            except ValueError:
+                pass
     return None
 
 
@@ -781,6 +790,146 @@ def _parse_wordtable(pdf_bytes: bytes) -> dict:
     return agg
 
 
+_BLK_STOP = re.compile(r'TOPLAM DE.ER. TABLOSU|PORTF.YDEN SATI|PORTF.YE ALI|R.ÇHAN|GE.EN AY .Ç.NDE|YAPILAN G.DER|'
+                       r'B\)\s*VARANT|VARANTLAR|DEVLET TAHV.L. VE BONO|GRUP TOPLAMI', re.I)
+_DATE_TOK = re.compile(r'^\d{1,2}[./]\d{2}[./]\d{2,4}$')
+_GLUED_DATE = re.compile(r'^(-?[\d.,]+?)(\d{1,2}[./]\d{2}[./]\d{4})$')
+
+
+def _tok_num(t: str):
+    t = t.replace('%', '').strip()
+    if not t or _DATE_TOK.match(t) or not re.fullmatch(r'-?[\d.,]+', t) or not re.search(r'\d', t):
+        return None
+    try:
+        return _num_auto(t)
+    except ValueError:
+        return None
+
+
+def _char_rows(pg) -> list:
+    """Satırları doğrudan karakterlerden kurar: aynı yere ikinci kez basılan (kalın efekti) karakterler atılır,
+    kelimeler karakter arası boşluğa göre yeniden oluşturulur. extract_words bu belgelerde sayıları harf harf böler."""
+    chars = sorted((c for c in pg.chars if c['text'].strip()), key=lambda c: (c['top'], c['x0']))
+    rows, cur = [], []
+    for c in chars:
+        if cur and c['top'] - cur[0]['top'] > 1.5:
+            rows.append(cur)
+            cur = []
+        cur.append(c)
+    if cur:
+        rows.append(cur)
+    out = []
+    for r in rows:
+        r.sort(key=lambda c: c['x0'])
+        kept = []
+        for c in r:
+            if any(k['text'] == c['text'] and abs(k['x0'] - c['x0']) < 0.9 for k in kept[-3:]):
+                continue                                   # çift basılmış karakter
+            kept.append(c)
+        toks, t = [], None
+        for c in kept:
+            gap = c['x0'] - t['x1'] if t else 99
+            if t is None or gap > max(1.1, (c['x1'] - c['x0']) * 0.6):
+                t = {'t': c['text'], 'x0': c['x0'], 'x1': c['x1']}
+                toks.append(t)
+            else:
+                t['t'] += c['text']
+                t['x1'] = max(t['x1'], c['x1'])
+        out.append({'top': r[0]['top'], 'toks': toks, 'text': ' '.join(x['t'] for x in toks)})
+    return out
+
+
+def _match_holding(toks):
+    """Bir hisse satırının sayı sütunlarını şablondan bağımsız tanır: lot × fiyat ≈ değer (±%0,6).
+    Döner: (lot, maliyet, değer, ağırlık%) ya da None. Ağırlık = değerden sonraki son ≤100 sayı."""
+    nums = []
+    for t in toks:
+        m = _GLUED_DATE.match(t.replace('%', ''))
+        nums.append(_tok_num(m.group(1)) if m else _tok_num(t))
+    cand = [(j, v) for j, v in enumerate(nums) if v is not None]
+    pairs = []                                             # '3' '4' '7.00' / '6' '0' '.' '90' → rakam rakam basılmış sayı
+    for j in range(len(toks) - 1):
+        if re.fullmatch(r'\d', toks[j]) and not (j and re.fullmatch(r'[\d.,]', toks[j - 1])):
+            k, sx = j, ''
+            while k < len(toks) - 1 and re.fullmatch(r'[\d.,]', toks[k]):
+                sx += toks[k]
+                k += 1
+            v = _tok_num(sx + toks[k])
+            if v:
+                pairs.append((k, v))
+    best = None
+    for jn, n in cand[:4]:
+        if n <= 0:
+            continue
+        for jv, v in cand:
+            if jv <= jn or v <= 0:
+                continue
+            for jp, pr in cand + pairs:
+                if jn < jp < jv and pr > 0 and abs(n * pr - v) <= v * 0.006 + 1:
+                    if best is None or v > best[3]:
+                        best = (jn, n, pr, v, jv, jp)
+        if best:
+            break
+    if not best:
+        return None
+    jn, n, pr, v, jv, jp = best
+    after = [x for j, x in cand if j > jv and 0 < x <= 100]
+    if not after:
+        return None
+    cost = next((x for j, x in cand if jn < j < jv and j != jp and x > 0), None)
+    return n, cost or pr, v, after[-1]
+
+
+def _parse_blocks(pdf_bytes: bytes) -> dict:
+    """
+    Genel yedek ayrıştırıcı (Eki 2026'da düzeni değişen raporlar: sütunları karışık, rakamları harf harf ya da çift
+    basılmış, dar sütunda alt satıra kayan sayılar). Hisse kodu (ALBRK / ALBRK.E) satır çapası; sütunlar
+    _match_holding ile tanınır. Satırda eşleşme yoksa sonraki çapasız satırlar x-konumuna göre sütun sütun eklenir.
+    Bölüm sonu (GRUP TOPLAMI, varantlar, portföyden satışlar, rüçhan/temettü…) sonrası çapalar yok sayılır.
+    """
+    import pdfplumber
+    tick = _tickers()
+    norm = lambda t: re.sub(r'\.[A-Z]$', '', _undouble(t))       # noqa: E731
+    agg, stopped = {}, False
+    with _heavy_lock, pdfplumber.open(io.BytesIO(pdf_bytes)) as p:
+        for pg in p.pages:
+            if stopped:
+                break
+            rows = _char_rows(pg)
+            pg.flush_cache()
+            anc = []
+            for ri, r in enumerate(rows):
+                tk = next((x for x in r['toks'] if norm(x['t']) in tick and x['x0'] < pg.width * 0.6), None)
+                if tk:
+                    anc.append((ri, tk))
+            if not anc:
+                continue
+            first = rows[anc[0][0]]['top']
+            stop_ri = next((ri for ri, r in enumerate(rows) if r['top'] > first + 1 and _BLK_STOP.search(r['text'])), None)
+            if stop_ri is not None:
+                anc = [(ri, tk) for ri, tk in anc if ri < stop_ri]
+                stopped = True
+            for ai, (ri, tk) in enumerate(anc):
+                nxt = anc[ai + 1][0] if ai + 1 < len(anc) else (stop_ri if stop_ri is not None else min(len(rows), ri + 5))
+                right = [x for x in rows[ri]['toks'] if x['x0'] > tk['x1'] - 0.5]
+                res = _match_holding([_undouble(x['t']) for x in right])
+                if res is None and nxt - ri > 1:            # alt satıra kayan sayılar: sütun sütun birleştir
+                    ws = right + [x for rr in rows[ri + 1:min(nxt, ri + 5)] for x in rr['toks'] if x['x0'] > tk['x1'] - 0.5]
+                    cols = []
+                    for x in sorted(ws, key=lambda x: x['x0']):
+                        c = next((c for c in cols if x['x0'] < c['x1'] + 0.5 and x['x1'] > c['x0'] - 0.5), None)
+                        if c:
+                            c['parts'].append(x)
+                            c['x0'], c['x1'] = min(c['x0'], x['x0']), max(c['x1'], x['x1'])
+                        else:
+                            cols.append({'x0': x['x0'], 'x1': x['x1'], 'parts': [x]})
+                    res = _match_holding([''.join(_undouble(x['t']) for x in c['parts']) for c in sorted(cols, key=lambda c: c['x0'])])
+                if res:
+                    n, cost, v, w = res
+                    _add(agg, norm(tk['t']), None, '', n, cost, v, w)
+    return agg
+
+
 def _looks_columnar(lines) -> bool:
     """Hisse kodları tek başına satır satır dizilmişse (sütun düzeni) ikinci okuma değer."""
     tick = _tickers()
@@ -821,6 +970,11 @@ def parse_report(pdf_bytes: bytes) -> dict:
         columnar = False
     if not agg and columnar:
         agg = _parse_wordtable(pdf_bytes)              # isim yazı tipi harf harf ayrık basılan raporlar
+    if not agg:
+        try:
+            agg = _parse_blocks(pdf_bytes)             # genel yedek (Eki 2026 düzen değişiklikleri)
+        except Exception:                              # noqa: BLE001
+            agg = {}
     holdings = []
     for a in agg.values():
         a['avg_cost'] = a['cost_x_lot'] / a['cost_lots'] if a['cost_lots'] else None
@@ -1164,6 +1318,50 @@ def derivs(since='2026-01', budget_min=120, log=print, lock=True) -> int:
             _release_lock()
 
 
+def repair(since='2026-01', log=print) -> int:
+    """
+    Hisse listesi boş kalan raporları (Eki 2026 düzen değişiklikleri) _parse_blocks ile yeniden dener.
+    Yarım okumayı yazmamak için: toplam ağırlık önceki raporun hisse oranının en az %85'i (önceki yoksa ≥%50) olmalı.
+    Vadeli satırları ve fon değeri de yazılır.
+    """
+    con = connect()
+    rows = con.execute("""SELECT r.fund_code, r.period, r.disclosure_index, r.published FROM kap_reports r
+                          WHERE r.period >= ? AND NOT EXISTS (SELECT 1 FROM kap_holdings h WHERE h.fund_code=r.fund_code AND h.period=r.period)
+                          ORDER BY r.period DESC""", (since,)).fetchall()
+    log(f'onarılacak boş rapor: {len(rows)}')
+    fixed = 0
+    for code, period, index, published in rows:
+        try:
+            pdf = report_pdf(index)
+            lines = _pdf_lines(pdf)
+            agg = _parse_blocks(pdf)
+        except Exception as e:                             # noqa: BLE001
+            log(f'  ! {code} {period}: {str(e)[:80]}')
+            continue
+        if not agg:
+            continue
+        w = sum(a['weight_pct'] for a in agg.values())
+        prev = con.execute('SELECT stock_pct FROM kap_reports WHERE fund_code=? AND period<? AND stock_pct>0 ORDER BY period DESC LIMIT 1',
+                           (code, period)).fetchone()
+        ok = (w >= prev[0] * 0.85) if prev else (w >= 50)
+        if not ok or w > 105:
+            log(f'  ~ {code} {period}: {len(agg)} hisse %{w:.1f} (önceki %{prev[0] if prev else 0:.1f}) — eksik/şüpheli, yazılmadı')
+            continue
+        holdings = []
+        for a in agg.values():
+            a['avg_cost'] = a['cost_x_lot'] / a['cost_lots'] if a['cost_lots'] else None
+            del a['cost_x_lot'], a['cost_lots']
+            holdings.append(a)
+        save_report(con, code, {'period': period, 'index': index, 'published': published},
+                    {'fund_value': _fund_value(lines, None), 'stock_pct': w, 'holdings': holdings, 'derivs': _derivs_all(lines, pdf)})
+        con.commit()
+        fixed += 1
+        log(f'  ✓ {code} {period}: {len(holdings)} hisse %{w:.1f}')
+    con.close()
+    log(f'onarıldı: {fixed}/{len(rows)}')
+    return fixed
+
+
 def expected_period(today=None) -> str:
     """Bugün itibarıyla tamamlanmış olması beklenen son rapor ayı.
     Raporlar ayın ~8'inde yayımlanır; ayın 12'sinden itibaren geçen ay beklenir, öncesinde bir önceki ay."""
@@ -1266,7 +1464,7 @@ def status() -> dict:
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history', 'backfill', 'derivs'])
+    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history', 'backfill', 'derivs', 'repair'])
     ap.add_argument('arg', nargs='?')
     ap.add_argument('--days', type=int, default=130)
     ap.add_argument('--budget', type=int, default=60, help='dakika')
@@ -1291,6 +1489,8 @@ if __name__ == '__main__':
     elif a.cmd == 'backfill':                     # python kap_funds.py backfill 2026-01 --budget 180 --workers 1
         backfill(a.arg or '2026-01', a.budget, a.workers)
         print(status())
+    elif a.cmd == 'repair':                       # python kap_funds.py repair 2026-01
+        repair(a.arg or '2026-01')
     elif a.cmd == 'derivs':                       # python kap_funds.py derivs 2026-01 --budget 180
         derivs(a.arg or '2026-01', a.budget)
     elif a.cmd == 'fund':
