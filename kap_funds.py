@@ -791,7 +791,7 @@ def _parse_wordtable(pdf_bytes: bytes) -> dict:
 
 
 _BLK_STOP = re.compile(r'TOPLAM DE.ER. TABLOSU|PORTF.YDEN SATI|PORTF.YE ALI|R.ÇHAN|GE.EN AY .Ç.NDE|YAPILAN G.DER|'
-                       r'B\)\s*VARANT|VARANTLAR|DEVLET TAHV.L. VE BONO|GRUP TOPLAMI', re.I)
+                       r'B\)\s*VARANT|VARANTLAR|DEVLET TAHV.L. VE BONO|GRUP TOPLAM', re.I)
 _DATE_TOK = re.compile(r'^\d{1,2}[./]\d{2}[./]\d{2,4}$')
 _GLUED_DATE = re.compile(r'^(-?[\d.,]+?)(\d{1,2}[./]\d{2}[./]\d{4})$')
 
@@ -892,14 +892,16 @@ def _parse_blocks(pdf_bytes: bytes) -> dict:
     norm = lambda t: re.sub(r'\.[A-Z]$', '', _undouble(t))       # noqa: E731
     agg, stopped = {}, False
     with _heavy_lock, pdfplumber.open(io.BytesIO(pdf_bytes)) as p:
+        pages = []
         for pg in p.pages:
+            pages.append((pg.width, _char_rows(pg)))
+            pg.flush_cache()
+        for pi, (pw, rows) in enumerate(pages):
             if stopped:
                 break
-            rows = _char_rows(pg)
-            pg.flush_cache()
             anc = []
             for ri, r in enumerate(rows):
-                tk = next((x for x in r['toks'] if norm(x['t']) in tick and x['x0'] < pg.width * 0.6), None)
+                tk = next((x for x in r['toks'] if norm(x['t']) in tick and x['x0'] < pw * 0.6), None)
                 if tk:
                     anc.append((ri, tk))
             if not anc:
@@ -924,9 +926,74 @@ def _parse_blocks(pdf_bytes: bytes) -> dict:
                         else:
                             cols.append({'x0': x['x0'], 'x1': x['x1'], 'parts': [x]})
                     res = _match_holding([''.join(_undouble(x['t']) for x in c['parts']) for c in sorted(cols, key=lambda c: c['x0'])])
+                if res is None and pi + 1 < len(pages):       # tablo yatayda iki sayfaya bölünmüş: sağ yarı sonraki sayfada aynı yükseklikte
+                    nr = next((r for r in pages[pi + 1][1] if abs(r['top'] - rows[ri]['top']) < 1.5), None)
+                    if nr is not None and not any(norm(x['t']) in tick for x in nr['toks']):
+                        res = _match_holding([_undouble(x['t']) for x in right] + [_undouble(x['t']) for x in nr['toks']])
                 if res:
                     n, cost, v, w = res
                     _add(agg, norm(tk['t']), None, '', n, cost, v, w)
+    return agg
+
+
+_ISIN_MAP = None
+
+
+def _isin_map() -> dict:
+    """ISIN → hisse kodu (geçmiş raporlardan öğrenilmiş)."""
+    global _ISIN_MAP
+    if _ISIN_MAP is None:
+        try:
+            con = connect()
+            _ISIN_MAP = {i: s for i, s in con.execute(
+                "SELECT isin, stock FROM kap_holdings WHERE isin LIKE 'TR%' GROUP BY isin")}
+            con.close()
+        except Exception:                                  # noqa: BLE001
+            _ISIN_MAP = {}
+    return _ISIN_MAP
+
+
+def _parse_text_rows(lines) -> dict:
+    """OCR / düz metin satırları için genel yedek: satır hisse koduyla başlıyorsa (ARASE ... / ALBRK.E ...)
+    sütunlar _match_holding ile tanınır. Bölüm sonu (_BLK_STOP) sonrası satırlar (temettü, satışlar…) yok sayılır."""
+    tick = _tickers()
+    imap = _isin_map()
+    agg, grp = {}, None
+    for ln in lines:
+        if agg and _BLK_STOP.search(ln):
+            if re.search(r'GRUP TOPLAM', ln, re.I):       # hisse grubunun fondaki payı (son ≤100 sayı)
+                pc = [x for x in (_tok_num(t) for t in ln.split()) if x is not None and 0 < x <= 100]
+                grp = pc[-1] if pc else None
+            break
+        toks = ln.split()
+        if not toks:
+            continue
+        code, start = re.sub(r'\.[A-Z]$', '', toks[0]), 1
+        if code not in tick:                               # isim alt satıra taşmış: kodu ISIN'den bul
+            j = next((j for j, t in enumerate(toks) if re.fullmatch(r'TR[A-Z0-9]{10}', t)), None)
+            if j is None:
+                continue
+            isin = toks[j]
+            code = imap.get(isin)
+            if not code:
+                m = re.match(r'TRA([A-Z]{4,5})9', isin)
+                code = m.group(1) if m and m.group(1) in tick else None
+            if not code:
+                continue
+            start = j + 1
+        res = _match_holding(toks[start:])
+        if res is None:                                    # fiyatsız sade düzen: '... ISIN lot değer ağırlık%'
+            nums = [x for x in (_tok_num(t) for t in toks[start:]) if x is not None]
+            if (len(nums) in (3, 4) and nums[0] > 0 and all(0 < x <= 100 for x in nums[2:])
+                    and 0.05 < nums[1] / nums[0] < 50000):
+                res = (nums[0], None, nums[1], nums[-1])
+        if res:
+            n, cost, v, w = res
+            _add(agg, code, None, '', n, cost, v, w)
+    tot = sum(a['weight_pct'] for a in agg.values())
+    if agg and grp and abs(tot - 100) < 1.5 and grp < 99:  # 'Grup (%)' sütunu grup içi pay: fondaki paya çevir
+        for a in agg.values():
+            a['weight_pct'] *= grp / 100
     return agg
 
 
@@ -959,6 +1026,8 @@ def parse_report(pdf_bytes: bytes) -> dict:
             lines = ol
             num = _doc_num(lines)
             agg = _run_parsers(lines, num)
+            if not agg:
+                agg = _parse_text_rows(lines)
     elif not agg and _looks_columnar(lines):        # sütun düzeni: konuma göre satır kurup yeniden dene
         columnar = True
         pl = _plumber_lines(pdf_bytes)
@@ -1347,6 +1416,11 @@ def repair(since='2026-01', log=print) -> int:
             pdf = report_pdf(index)
             lines = _pdf_lines(pdf)
             agg = _parse_blocks(pdf)
+            if not agg and sum(len(l) for l in lines) < 300:   # taranmış görüntü: OCR
+                ol = _ocr_lines(pdf, maxpages=20)
+                if ol:
+                    lines = ol
+                    agg = _parse_text_rows(ol)
         except Exception as e:                             # noqa: BLE001
             log(f'  ! {code} {period}: {str(e)[:80]}')
             continue
