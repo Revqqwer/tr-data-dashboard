@@ -664,6 +664,13 @@ def _exposure(con, code, per, holdings, fund_size, rep) -> dict:
 
     cur = by_per.get(per, [])
     spot = {h['code']: h['value'] or 0 for h in holdings}
+    # Payda: KAP rapordaki fon toplam değeri; yoksa hisse toplamı ÷ KAP hisse oranı (sayfadaki "hisse oranı" ile tutarlı);
+    # ikisi de yoksa dışarıdan gelen fon büyüklüğü (TEFAS).
+    r0 = next((r for r in rep if r['period'] == per), None)
+    if r0 is not None and r0['fund_value']:
+        fund_size = r0['fund_value']
+    elif r0 is not None and r0['stock_pct'] and r0['stock_pct'] > 1 and sum(spot.values()) > 0:
+        fund_size = sum(spot.values()) / (r0['stock_pct'] / 100)
     names = {h['code']: h['name'] for h in holdings}
     fut = {}
     for d in cur:
@@ -703,7 +710,7 @@ def _exposure(con, code, per, holdings, fund_size, rep) -> dict:
     for r in sorted(rep, key=lambda x: x['period']):
         p = r['period']
         size = r['fund_value'] if r['fund_value'] else ((sv.get(p) or 0) / (r['stock_pct'] / 100) if r['stock_pct'] and r['stock_pct'] > 1 else None)
-        if p == per and fund_size:
+        if not size and p == per:
             size = fund_size
         s = summ(by_per.get(p, []), sv.get(p) or 0, size)
         s.update({'period': p, 'parsed': bool(dver.get(p))})
