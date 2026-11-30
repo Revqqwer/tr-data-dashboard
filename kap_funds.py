@@ -245,7 +245,7 @@ def _pdf_lines(pdf_bytes: bytes) -> list:
 
 
 _DATE = re.compile(r'^\d{2}\.\d{2}\.\d{4}$')
-_NUM = r'(\d[\d.]*,\d+)'
+_NUM = r'(-?\d[\d.]*,\d+)'                     # eksi: takası bekleyen satış satırı (net pozisyondan düşülür)
 # Şablon B satırı:  TL [ISIN] nominal maliyet gg/aa/yy seansNo fiyat değer grup% ara% toplam%
 _ROW_B = re.compile(r'^TL\s+(?:(TR[A-Z0-9]{9}\d)\s+)?' + _NUM + r'\s+' + _NUM + r'\s+(\d{2}/\d{2}/\d{2,4})\s+\S+\s+'
                     + _NUM + r'\s+' + _NUM + r'\s+' + _NUM + r'\s+' + _NUM + r'\s+' + _NUM + r'$')
@@ -255,7 +255,7 @@ _ROW_C = re.compile(r'^\s*\d+\s+([A-Z0-9]{3,6})\.E\s+(.*?)\s+(\d[\d.]*,\d+)\s+(\
 _ROW_D = re.compile(r'^([A-Z0-9]{3,6})\s+(TR[A-Z0-9]{9}\d)\s+(.+?)\s+(\d[\d,]*\.\d+)\s+(\d[\d,]*\.\d+)\s+(\d[\d,]*\.\d+)\s*$')
 _ISIN = re.compile(r'^TR[A-Z0-9]{9}\d$')
 # Şablon H (İş/AK Portföy vb.): 'KOD TL [ŞİRKET] ISIN nominal maliyet gg/aa/yy fiyat değer grup% ara% toplam%'
-_N = r'(\d[\d.,]*)'
+_N = r'(-?\d[\d.,]*)'
 _ROW_H = re.compile(r'^([A-Z0-9]{3,6})\s+TL\s+(?:(.*?)\s+)?(TR[A-Z0-9]{9}\d)\s+' + _N + r'\s+' + _N + r'\s+(\d{2}/\d{2}/\d{2,4})\s+(?:\d{8,}\s+)?'
                     + _N + r'\s+' + _N + r'\s+' + _N + r'\s+' + _N + r'\s+' + _N + r'$')
 _tickers_cache = None
@@ -317,7 +317,7 @@ def _add(agg, code, isin, name, nominal, cost, value, pct):
     a['lots'] += nominal
     a['value'] += value
     a['weight_pct'] += pct
-    if cost is not None:                       # bazı şablonlarda alış maliyeti yok
+    if cost is not None and nominal > 0:       # bazı şablonlarda alış maliyeti yok; eksi (satış) satırı maliyeti bozmasın
         a['cost_x_lot'] += cost * nominal
         a['cost_lots'] += nominal
 
@@ -859,21 +859,21 @@ def _match_holding(toks):
                 pairs.append((k, v))
     best = None
     for jn, n in cand[:4]:
-        if n <= 0:
+        if n == 0:
             continue
         for jv, v in cand:
-            if jv <= jn or v <= 0:
+            if jv <= jn or v == 0 or (v > 0) != (n > 0):     # eksi satır (takası bekleyen satış): lot ve değer birlikte eksi
                 continue
             for jp, pr in cand + pairs:
-                if jn < jp < jv and pr > 0 and abs(n * pr - v) <= v * 0.006 + 1:
-                    if best is None or v > best[3]:
+                if jn < jp < jv and pr > 0 and abs(n * pr - v) <= abs(v) * 0.006 + 1:
+                    if best is None or abs(v) > abs(best[3]):
                         best = (jn, n, pr, v, jv, jp)
         if best:
             break
     if not best:
         return None
     jn, n, pr, v, jv, jp = best
-    after = [x for j, x in cand if j > jv and 0 < x <= 100]
+    after = [x for j, x in cand if j > jv and 0 < abs(x) <= 100 and (x > 0) == (v > 0)]
     if not after:
         return None
     cost = next((x for j, x in cand if jn < j < jv and j != jp and x > 0), None)
@@ -1046,6 +1046,8 @@ def parse_report(pdf_bytes: bytes) -> dict:
             agg = {}
     holdings = []
     for a in agg.values():
+        if a['value'] <= 0 or a['lots'] <= 0:        # satışı tamamlanmış (alış + eksi satış satırı netlenince sıfır)
+            continue
         a['avg_cost'] = a['cost_x_lot'] / a['cost_lots'] if a['cost_lots'] else None
         del a['cost_x_lot'], a['cost_lots']
         holdings.append(a)
@@ -1437,6 +1439,7 @@ def repair(since='2026-01', log=print, budget_min=None) -> int:
             continue
         if not agg:
             continue
+        agg = {k: a for k, a in agg.items() if a['value'] > 0 and a['lots'] > 0}
         w = sum(a['weight_pct'] for a in agg.values())
         prev = con.execute('SELECT stock_pct FROM kap_reports WHERE fund_code=? AND period<? AND stock_pct>0 ORDER BY period DESC LIMIT 1',
                            (code, period)).fetchone()
