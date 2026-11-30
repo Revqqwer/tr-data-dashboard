@@ -1014,6 +1014,23 @@ def _run_parsers(lines, num) -> dict:
     return {}
 
 
+def _reweight(holdings: list, fund_value) -> bool:
+    """
+    Raporun yüzde sütunu bozuksa (grup içi pay, kaymış sütun, %14.199 gibi saçma toplamlar) ağırlığı
+    değer ÷ fon toplam değeri olarak yeniden hesaplar. Yalnızca ikisi belirgin çeliştiğinde devreye girer;
+    kaldıraçlı fonlarda (hisse > fon değeri) gerçek oran korunur. Döner: değişti mi.
+    """
+    if not fund_value or fund_value <= 0 or not holdings:
+        return False
+    implied = sum(h['value'] for h in holdings) / fund_value * 100
+    reported = sum(h['weight_pct'] for h in holdings)
+    if not (5 <= implied <= 400) or abs(implied - reported) <= max(2.0, implied * 0.03):
+        return False
+    for h in holdings:
+        h['weight_pct'] = h['value'] / fund_value * 100
+    return True
+
+
 def parse_report(pdf_bytes: bytes) -> dict:
     """Hisse (PAY) pozisyonlarını hisse bazında toplar; şablonlar sırayla denenir (ilk sonuç veren kazanır)."""
     lines = _pdf_lines(pdf_bytes)
@@ -1051,8 +1068,10 @@ def parse_report(pdf_bytes: bytes) -> dict:
         a['avg_cost'] = a['cost_x_lot'] / a['cost_lots'] if a['cost_lots'] else None
         del a['cost_x_lot'], a['cost_lots']
         holdings.append(a)
+    fv = _fund_value(lines, num)
+    _reweight(holdings, fv)
     holdings.sort(key=lambda x: -x['weight_pct'])
-    return {'fund_value': _fund_value(lines, num), 'stock_pct': sum(h['weight_pct'] for h in holdings), 'holdings': holdings,
+    return {'fund_value': fv, 'stock_pct': sum(h['weight_pct'] for h in holdings), 'holdings': holdings,
             'derivs': _derivs_all(lines, pdf_bytes)}
 
 
