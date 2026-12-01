@@ -374,6 +374,8 @@ def _parse_b(lines, num) -> dict:
                 continue
             cur_name = ln[:g.start()].split(None, 1)[1] if len(ln[:g.start()].split()) > 1 else t[0]
             ln = row
+        elif g and not ln.lstrip().startswith('TL'):         # 'SINAİ TL 50.000,00 …': adın son parçası değer satırına yapışık
+            ln = row
         m = _ROW_B.match(ln.strip())
         if not m or not cur:
             continue
