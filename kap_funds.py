@@ -247,7 +247,7 @@ def _pdf_lines(pdf_bytes: bytes) -> list:
 _DATE = re.compile(r'^\d{2}\.\d{2}\.\d{4}$')
 _NUM = r'(-?\d[\d.]*,\d+)'                     # eksi: takası bekleyen satış satırı (net pozisyondan düşülür)
 # Şablon B satırı:  TL [ISIN] nominal maliyet gg/aa/yy seansNo fiyat değer grup% ara% toplam%
-_ROW_B = re.compile(r'^TL\s+(?:(TR[A-Z0-9]{9}\d)\s+)?' + _NUM + r'\s+' + _NUM + r'\s+(\d{2}/\d{2}/\d{2,4})\s+\S+\s+'
+_ROW_B = re.compile(r'^TL\s+(?:(TR[A-Z0-9]{9}\d)\s+)?' + _NUM + r'\s+' + _NUM + r'\s+(\d{2}/\d{2}/\d{2,4})\s+(?:[^\s,]+\s+)?'
                     + _NUM + r'\s+' + _NUM + r'\s+' + _NUM + r'\s+' + _NUM + r'\s+' + _NUM + r'$')
 # Şablon C (Ziraat): 'sıra KOD.E ŞİRKET nominal değer oran% fiyat'   (sayılar Türkçe: 1.400.001,000)
 _ROW_C = re.compile(r'^\s*\d+\s+([A-Z0-9]{3,6})\.E\s+(.*?)\s+(\d[\d.]*,\d+)\s+(\d[\d.]*,\d+)\s+(\d[\d.]*,\d+)\s+(\d[\d.]*,\d+)\s*$')
@@ -347,12 +347,33 @@ def _parse_a(lines, num) -> dict:
 def _parse_b(lines, num) -> dict:
     """Şablon B: 'KOD ŞİRKET' satırı + ad parçaları + 'TL [ISIN] nominal maliyet gg/aa/yy ... değer % % %' satırı."""
     tick = _tickers()
+    # Yalnızca ilk hisse bölümü ('HİSSE SENETLERİ' … 'GRUP TOPLAMI'): aynı biçimli satırlar alım/satım listelerinde
+    # ve diğer gruplarda da var; bölüm dışı satırlar son hisseye eklenip oranı şişiriyordu (BHI/LPH).
+    sec = None
+    hs = [i for i, l in enumerate(lines) if re.match(r'^\s*H.SSE SENETLER.\s*$', l, re.I)]
+    for h in hs:
+        e = next((j for j in range(h + 1, len(lines)) if re.search(r'GRUP TOPLAM', lines[j], re.I)), len(lines))
+        ms = [m for m in (_ROW_B.match(lines[j].strip()) for j in range(h, e)) if m]
+        if ms and all(not m.group(1) or m.group(1)[:3] in ('TRA', 'TRE') for m in ms):   # pay ISIN'leri
+            sec = (h, e)
+            break
     agg, cur, cur_name = {}, None, ''
     for i, ln in enumerate(lines):
-        t = ln.split()
-        if t and t[0] in tick and (len(t) >= 2) and not re.match(r'^\d', t[0]):
-            cur, cur_name = t[0], ' '.join(t[1:])
+        if sec and not (sec[0] <= i < sec[1]):
             continue
+        t = ln.split()
+        # sayfa sonunda ad ile değer satırı yapışık: 'TUCLK TUĞÇELİK ALÜMİNYU TL TRE… 200.000,00 …' / 'TSKB TÜRKİYE SINAİ TL 50.000,00 …'
+        #   ya da 'SASA TL SASA TRASASAW91E4 -6.747.900,00 …' (eksi satış satırı)
+        g = re.search(r'\sTL\s+(?:[^\s\d,]+\s+)*?(TR[A-Z0-9]{9}\d\s+)?(-?\d[\d.]*,\d+\s.*)$', ln)
+        row = 'TL ' + (g.group(1) or '') + g.group(2) if g else None
+        g = g if g and _ROW_B.match(row.strip()) else None
+        if t and (len(t) >= 2) and not re.match(r'^\d', t[0]) and (
+                t[0] in tick or (g and re.match(r'^[A-Z][A-Z0-9]{2,5}$', t[0]) and t[0] not in ('TL', 'GRUP'))):
+            cur, cur_name = t[0], ' '.join(t[1:])
+            if not g:
+                continue
+            cur_name = ln[:g.start()].split(None, 1)[1] if len(ln[:g.start()].split()) > 1 else t[0]
+            ln = row
         m = _ROW_B.match(ln.strip())
         if not m or not cur:
             continue
