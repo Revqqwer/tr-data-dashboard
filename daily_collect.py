@@ -56,4 +56,11 @@ try:
 except Exception as e:
     log.exception("TCMB AB hatası: %s", e)
 
+# ── İstatistikler: fonların 2026 getiri ayrıştırması (fund_attrib) ──
+try:
+    import fund_attrib
+    fund_attrib.build(log=log.info)
+except Exception as e:
+    log.exception("Fon analizi hatası: %s", e)
+
 log.info("=== Tamamlandı ===")

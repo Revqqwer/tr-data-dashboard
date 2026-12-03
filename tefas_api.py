@@ -777,6 +777,22 @@ def stats_fund_return():
     return jsonify({"code": code, "series": series})
 
 
+@tefas_bp.route("/api/stats/fund-analysis")
+def stats_fund_analysis():
+    """Fonun yıl başından bugüne getiri ayrıştırması (fund_attrib.py, günlük hesaplanır)."""
+    code = (request.args.get("code") or "").strip().upper()
+    if not code:
+        return jsonify({"error": "code gerekli"}), 400
+    try:
+        import fund_attrib
+        d = fund_attrib.get(code)
+    except Exception:
+        d = None
+    if not d:
+        return jsonify({"code": code, "empty": True})
+    return jsonify(d)
+
+
 @tefas_bp.route("/api/stats/beat-bist")
 def stats_beat_bist():
     """Seçilen dönemde BIST100'ün getirisini geçen Hisse Yoğun fon sayısı serisi + liste."""
