@@ -362,7 +362,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
         'worst': [[s, v, names.get(s)] for s, v in st[::-1][:4] if v < 0],
         'avg_stock_w': statistics.mean(w_hist) if w_hist else None,
         'avg_net': statistics.mean(net_hist) if net_hist else None,
-        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades', 'resid', 'w', 'net', 'flow', 'carry')}
+        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades', 'resid', 'w', 'net', 'flow', 'carry', 'parts', 'hedge')}
                     for x in monthly],
         'reports': sorted({x['per'] for x in monthly if x['per']} | {x['m'] for x in monthly if x['m'] in reps}),
         'notes': sorted(set(notes)) + ([f"{_span(no_rep)} için KAP raporu yok"] if no_rep else []),
