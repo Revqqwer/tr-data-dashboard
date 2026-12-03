@@ -97,6 +97,10 @@ class _Series:
         i = bisect.bisect_right(self.d, day)
         return self.v[i] if i < len(self.d) else None
 
+    def mean_in(self, lo, hi):                              # (lo, hi] aralığındaki kapanışların ortalaması
+        i, j = bisect.bisect_right(self.d, lo), bisect.bisect_right(self.d, hi)
+        return statistics.mean(self.v[i:j]) if j > i else None
+
     def first_in(self, lo, hi):
         i = bisect.bisect_left(self.d, lo)
         return self.v[i] if i < len(self.d) and self.d[i] <= hi else None
@@ -202,7 +206,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
     stock_pts, fut_pts = {}, {}
     cash_pts = resid_pts = 0.0
     names = {}
-    monthly, notes = [], []
+    monthly, notes, no_rep = [], [], []
     w_hist, net_hist, missing_w = [], [], 0.0
     for ym, b0, b1 in months:
         va, vb = nav.after(b0), nav.after(b1)
@@ -213,17 +217,20 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
         prior = [p for p in periods if p < ym]
         per = prior[-1] if prior else (ym if ym in reps else None)
         if per is None:
-            monthly.append({'m': ym, 'ret': rf * 100, 'per': None, 'top': None})
+            monthly.append({'m': ym, 'ret': rf * 100, 'per': None, 'top': None,
+                            'bist': (bist.asof(b1) / bist.asof(b0) - 1) * 100})
+            no_rep.append(ym)
             resid_pts += rf * k
             continue
         if not prior:
             notes.append(f'{AYLAR[int(ym[5:]) - 1]} için ay sonu portföyü kullanıldı (önceki rapor yok)')
-        hold = con.execute('SELECT stock, name, weight_pct, value FROM kap_holdings WHERE fund_code=? AND period=?',
+        hold = con.execute('SELECT stock, name, weight_pct, value, lots, avg_cost FROM kap_holdings WHERE fund_code=? AND period=?',
                            (code, per)).fetchall()
         rep = reps[per]
         fv = rep['fund_value'] or (sum(h['value'] or 0 for h in hold) / (rep['stock_pct'] / 100)
                                    if rep['stock_pct'] and rep['stock_pct'] > 1 else None)
         w_sum, c_sum, top = 0.0, 0.0, None
+        contrib = []
         for h in hold:
             w = (h['weight_pct'] or 0) / 100
             if w <= 0:
@@ -237,8 +244,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
             c = w * r
             c_sum += c
             stock_pts[h['stock']] = stock_pts.get(h['stock'], 0) + c * k
-            if top is None or abs(c) > abs(top[1]):
-                top = (h['stock'], c * k)
+            contrib.append((h['stock'], c * 100, r * 100))
         fut_net = 0.0
         if fv:
             for d in con.execute('SELECT underlying, contract, side, notional FROM kap_derivs WHERE fund_code=? AND period=?',
@@ -261,7 +267,13 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
         resid_pts += (rf - c_sum - c_cash) * k
         w_hist.append(w_sum * 100)
         net_hist.append((w_sum + fut_net) * 100)
-        monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top})
+        contrib.sort(key=lambda x: -x[1])
+        top = contrib[0][:2] if contrib else None
+        monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top,
+                        'bist': (bist.asof(b1) / bist.asof(b0) - 1) * 100,
+                        'best': [x for x in contrib if x[1] >= 0.3][:3],
+                        'worst': [x for x in contrib[::-1] if x[1] <= -0.3][:2],
+                        'trades': _trades(con, code, per if prior else None, ym if ym in reps else None, b0, b1, px, fv, reps)})
     total = (nav.after(months[-1][2]) / v0 - 1) * 100
     b_tot = (bist.asof(months[-1][2]) / bist.asof(months[0][1]) - 1) * 100
     st = sorted(stock_pts.items(), key=lambda x: -x[1])
@@ -274,13 +286,99 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
         'worst': [[s, v, names.get(s)] for s, v in st[::-1][:4] if v < 0],
         'avg_stock_w': statistics.mean(w_hist) if w_hist else None,
         'avg_net': statistics.mean(net_hist) if net_hist else None,
-        'monthly': [{'m': x['m'], 'ret': x['ret'], 'top': x['top']} for x in monthly],
-        'reports': sorted({x['per'] for x in monthly if x['per']}),
-        'notes': sorted(set(notes)),
+        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades')} for x in monthly],
+        'reports': sorted({x['per'] for x in monthly if x['per']} | {x['m'] for x in monthly if x['m'] in reps}),
+        'notes': sorted(set(notes)) + ([f"{_span(no_rep)} için KAP raporu yok"] if no_rep else []),
         'missing_w': missing_w,
     }
     res['text'] = _text(res)
     return res
+
+
+def _trades(con, code, p0, p1, b0, b1, px, fv, reps):
+    """
+    İki ay sonu raporu arasındaki lot değişimleri → alım/satım. Alış fiyatı: raporun maliyet sütunu (yoksa ay ortalaması);
+    satış fiyatı raporda yok → ayın ortalama kapanışı (tahmini). Fon değerinin %0,5'inden küçük işlemler atlanır.
+    """
+    if not p0 or not p1:
+        return None
+    q = 'SELECT stock, lots, avg_cost, value FROM kap_holdings WHERE fund_code=? AND period=?'
+    a = {r['stock']: r for r in con.execute(q, (code, p0))}
+    b = {r['stock']: r for r in con.execute(q, (code, p1))}
+    size = reps[p1]['fund_value'] or fv
+    if not size:
+        return None
+    out = []
+    for st in set(a) | set(b):
+        l0 = (a[st]['lots'] if st in a else 0) or 0
+        l1 = (b[st]['lots'] if st in b else 0) or 0
+        dl = l1 - l0
+        if abs(dl) < 1e-9 or (l0 and abs(dl) / l0 < 0.10):
+            continue
+        avg = px(st).mean_in(b0, b1)
+        if not avg:
+            continue
+        tl = abs(dl) * avg
+        if tl / size < 0.005:
+            continue
+        if dl > 0:
+            kind = 'buy' if not l0 else 'add'
+            price = None
+            if st in b and b[st]['avg_cost']:
+                c1 = b[st]['avg_cost']
+                c0 = (a[st]['avg_cost'] or 0) if st in a else 0
+                price = (c1 * l1 - c0 * l0) / dl if l0 and c0 else c1        # yeni alınan lotların maliyeti
+                if not (0.5 * avg < price < 2 * avg):
+                    price = None
+            out.append({'s': st, 'k': kind, 'lots': dl, 'px': price or avg, 'est': price is None,
+                        'pct': tl / size * 100})
+        else:
+            kind = 'sell' if not l1 else 'cut'
+            cost = a[st]['avg_cost'] if st in a else None
+            out.append({'s': st, 'k': kind, 'lots': dl, 'px': avg, 'est': True, 'cost': cost,
+                        'pnl': (avg / cost - 1) * 100 if cost and 0.2 * avg < cost < 5 * avg else None,
+                        'pct': tl / size * 100})
+    out.sort(key=lambda x: -x['pct'])
+    return out[:8]
+
+
+def _span(ms):
+    if not ms:
+        return ''
+    a, b = AYLAR[int(ms[0][5:]) - 1], AYLAR[int(ms[-1][5:]) - 1]
+    return a if a == b else f'{a}–{b}'
+
+
+def _tl(v):
+    return (f'{v:,.2f}' if v < 100 else f'{v:,.1f}' if v < 1000 else f'{v:,.0f}').replace(',', 'X').replace('.', ',').replace('X', '.')
+
+
+def _month_text(m) -> str:
+    ay = AYLAR[int(m['m'][5:]) - 1]
+    t = f"{ay}: fon {_pct(m['ret'])}" + (f", BIST100 {_pct(m['bist'])}." if m.get('bist') is not None else '.')
+    if m.get('best'):
+        t += ' Kazandıranlar: ' + ', '.join(f"{x[0]} ({_pct(x[2], 0)} yükseldi, {_p(x[1])} puan)" for x in m['best']) + '.'
+    if m.get('worst'):
+        t += ' Kaybettirenler: ' + ', '.join(f"{x[0]} ({_pct(x[2], 0)}, {_p(x[1])} puan)" for x in m['worst']) + '.'
+    tr = m.get('trades')
+    if tr:
+        parts = []
+        for x in tr[:5]:
+            fx = ('~' if x['est'] else '') + _tl(x['px']) + ' TL'
+            if x['k'] == 'buy':
+                parts.append(f"{x['s']} aldı ({fx}, fonun %{x['pct']:.1f})".replace('.', ','))
+            elif x['k'] == 'add':
+                parts.append(f"{x['s']} ekledi ({fx}, fonun %{x['pct']:.1f})".replace('.', ','))
+            else:
+                verb = 'tamamen sattı' if x['k'] == 'sell' else 'azalttı'
+                pn = ''
+                if x.get('cost') and x.get('pnl') is not None:
+                    pn = f", maliyet {_tl(x['cost'])} → {'kâr' if x['pnl'] >= 0 else 'zarar'} ~{_pct(abs(x['pnl']), 0)}"
+                parts.append(f"{x['s']} {verb} ({fx}{pn})")
+        t += ' İşlemler: ' + '; '.join(parts) + '.'
+    elif tr is not None:
+        t += ' Ay sonları arasında belirgin portföy değişikliği yok.'
+    return t
 
 
 # ── Metin ─────────────────────────────────────────────────────────────────────
@@ -348,16 +446,16 @@ def _text(r) -> dict:
         line = (f"Kalan {_p(o)} puan ay sonu raporlarıyla açıklanamıyor: {why}, temettüler ve halka arzlar. "
                 "(Raporlar portföyün yalnızca ay sonu fotoğrafı.)")
         if abs(o) > max(10, 0.35 * abs(tot)):
-            line += " Fon ay içinde portföyünü yoğun değiştiriyor."
+            line += " Bu kadar büyük bir pay, fonun ay içinde aktif alım-satım yaptığına işaret ediyor."
         b.append(line)
     # en iyi / en kötü ay
     ms = [m for m in r['monthly'] if m['ret'] is not None]
     if len(ms) >= 3:
         best, worst = max(ms, key=lambda m: m['ret']), min(ms, key=lambda m: m['ret'])
-        t = lambda m: (f" ({m['top'][0]} {_p(m['top'][1])} puan)" if m.get('top') else '')  # noqa: E731
+        t = lambda m: (f" (en büyük katkı {m['top'][0]} {_p(m['top'][1])} puan)" if m.get('top') and abs(m['top'][1]) >= 0.3 else '')  # noqa: E731
         b.append(f"En iyi ay {AYLAR[int(best['m'][5:]) - 1]} {_pct(best['ret'])}{t(best)}; "
                  f"en zayıf ay {AYLAR[int(worst['m'][5:]) - 1]} {_pct(worst['ret'])}{t(worst)}.")
-    return {'head': head, 'bullets': b}
+    return {'head': head, 'bullets': b, 'months': [_month_text(m) for m in r['monthly']]}
 
 
 def build(only=None, log=print):
