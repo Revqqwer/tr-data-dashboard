@@ -304,7 +304,9 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
             c_sum += c
             stock_pts[h['stock']] = stock_pts.get(h['stock'], 0) + c * k
             contrib.append((h['stock'], c * 100, r * 100))
+        c_st = c_sum
         fut_net = m_carry = 0.0
+        hedge = {}                                              # dayanak -> [fon %'si (işaretli), puan]
         if fv:
             for d in con.execute('SELECT underlying, contract, side, notional, settle, expiry FROM kap_derivs '
                                  'WHERE fund_code=? AND period=?', (code, per)):
@@ -315,10 +317,13 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
                     continue
                 if u != 'USDTRY':
                     fut_net += f
+                hd = hedge.setdefault(u, [0.0, 0.0])
+                hd[0] += f * 100
                 ser = px(u)
                 r = _ret(ser, b0, b1)
                 if r is None:
                     continue
+                hd[1] += f * r * 100
                 rf_ = _fut_ret(ser, d['settle'], d['expiry'], b0, b1)
                 c_sum += f * rf_
                 fut_pts[u] = fut_pts.get(u, 0) + f * r * k
@@ -335,6 +340,11 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
         monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top, 'resid': (rf - c_sum - c_cash) * k, 'carry': m_carry * k,
                         'w': w_sum * 100, 'net': (w_sum + fut_net) * 100,
                         'flow': fl(ym),
+                        'parts': {'hisse': round(c_st * 100, 2), 'vadeli': round((c_sum - c_st - m_carry) * 100, 2),
+                                  'prim': round(m_carry * 100, 2), 'faiz': round(c_cash * 100, 2),
+                                  'diger': round((rf - c_sum - c_cash) * 100, 2)},
+                        'hedge': [[u, round(v[0], 1), round(v[1], 2)] for u, v in
+                                  sorted(hedge.items(), key=lambda x: -abs(x[1][0])) if abs(v[0]) >= 0.5][:6],
                         'bist': (bist.asof(b1) / bist.asof(b0) - 1) * 100,
                         'best': [x for x in contrib if x[1] >= 0.3][:3],
                         'worst': [x for x in contrib[::-1] if x[1] <= -0.3][:2],
@@ -523,6 +533,15 @@ def _text(r) -> dict:
             did.append(f"Temkinli: ortalama yalnızca %{w:.0f} hisse, gerisi faizde.")
         else:
             did.append(f"Klasik hisse fonu: ortalama %{w:.0f} hisse.")
+    sh = {}
+    for m in ms:
+        for u, wpct, _c in (m.get('hedge') or []):
+            if wpct <= -1:
+                sh.setdefault(u, []).append((m['m'], wpct))
+    if sh:
+        top = sorted(sh.items(), key=lambda x: sum(w for _, w in x[1]))[:4]
+        did.append('Açığa sattığı (VİOP): ' + '; '.join(
+            f"{u} {_span([a for a, _ in v])} (en çok {_pct(min(w for _, w in v), 0)})" for u, v in top) + '.')
     heavy = [m for m in ms if m.get('flow') and m['flow']['aum'] and (m['flow']['in'] + m['flow']['out']) > m['flow']['aum']]
     if heavy:
         m = max(heavy, key=lambda m: (m['flow']['in'] + m['flow']['out']) / m['flow']['aum'])
