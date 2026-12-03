@@ -180,10 +180,27 @@ def compute(con, tcon, codes, names, log=print):
             px_cache[sym] = _px(con, sym)
         return px_cache[sym]
 
+    # ay içi brüt giriş / çıkış (TEFAS günlük pay sayısı değişimi × fiyat) ve ortalama büyüklük
+    flows = {}
+    q = ','.join('?' * len(codes))
+    last = {}
+    for c, d, p, sh in tcon.execute(f'SELECT code, trade_date, price, shares FROM fund_daily WHERE code IN ({q}) AND price > 0 '
+                                    f"AND shares > 0 AND trade_date >= '{YEAR}-01-01' ORDER BY code, trade_date", list(codes)):
+        ym = str(d)[:7]
+        f = flows.setdefault(c, {}).setdefault(ym, {'in': 0.0, 'out': 0.0, 'aum': []})
+        if c in last:
+            dsh = sh - last[c]
+            if dsh > 0:
+                f['in'] += dsh * p
+            else:
+                f['out'] -= dsh * p
+        f['aum'].append(sh * p)
+        last[c] = sh
     done = 0
     for code in sorted(codes):
         try:
-            res = _fund(con, code, names.get(code) or code, navs.get(code), reps.get(code, {}), months, mm_ret, bist, px)
+            res = _fund(con, code, names.get(code) or code, navs.get(code), reps.get(code, {}), months, mm_ret, bist, px,
+                        flows.get(code, {}))
         except Exception as e:                              # noqa: BLE001
             log(f'  ! {code}: {e}')
             continue
@@ -196,7 +213,14 @@ def compute(con, tcon, codes, names, log=print):
     return done
 
 
-def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
+def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
+    flows = flows or {}
+
+    def fl(ym):
+        f = flows.get(ym)
+        if not f or not f['aum']:
+            return None
+        return {'in': f['in'], 'out': f['out'], 'aum': statistics.mean(f['aum'])}
     if nav is None or not nav.d or not months:
         return None
     periods = sorted(reps)
@@ -224,7 +248,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
         prior = [p for p in periods if p < ym]
         per = prior[-1] if prior else (ym if ym in reps else None)
         if per is None:
-            monthly.append({'m': ym, 'ret': rf * 100, 'per': None, 'top': None,
+            monthly.append({'m': ym, 'ret': rf * 100, 'per': None, 'top': None, 'resid': rf * k, 'flow': fl(ym),
                             'bist': (bist.asof(b1) / bist.asof(b0) - 1) * 100})
             no_rep.append(ym)
             resid_pts += rf * k
@@ -276,7 +300,9 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
         net_hist.append((w_sum + fut_net) * 100)
         contrib.sort(key=lambda x: -x[1])
         top = contrib[0][:2] if contrib else None
-        monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top,
+        monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top, 'resid': (rf - c_sum - c_cash) * k,
+                        'w': w_sum * 100, 'net': (w_sum + fut_net) * 100,
+                        'flow': fl(ym),
                         'bist': (bist.asof(b1) / bist.asof(b0) - 1) * 100,
                         'best': [x for x in contrib if x[1] >= 0.3][:3],
                         'worst': [x for x in contrib[::-1] if x[1] <= -0.3][:2],
@@ -293,7 +319,8 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
         'worst': [[s, v, names.get(s)] for s, v in st[::-1][:4] if v < 0],
         'avg_stock_w': statistics.mean(w_hist) if w_hist else None,
         'avg_net': statistics.mean(net_hist) if net_hist else None,
-        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades')} for x in monthly],
+        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades', 'resid', 'w', 'net', 'flow')}
+                    for x in monthly],
         'reports': sorted({x['per'] for x in monthly if x['per']} | {x['m'] for x in monthly if x['m'] in reps}),
         'notes': sorted(set(notes)) + ([f"{_span(no_rep)} için KAP raporu yok"] if no_rep else []),
         'missing_w': missing_w,
@@ -364,35 +391,6 @@ def _tl(v):
     return (f'{v:,.2f}' if v < 100 else f'{v:,.1f}' if v < 1000 else f'{v:,.0f}').replace(',', 'X').replace('.', ',').replace('X', '.')
 
 
-def _month_text(m) -> str:
-    ay = AYLAR[int(m['m'][5:]) - 1]
-    t = f"{ay}: fon {_pct(m['ret'])}" + (f", BIST100 {_pct(m['bist'])}." if m.get('bist') is not None else '.')
-    if m.get('best'):
-        t += ' Kazandıranlar: ' + ', '.join(f"{x[0]} ({_pct(x[2], 0)} yükseldi, {_p(x[1])} puan)" for x in m['best']) + '.'
-    if m.get('worst'):
-        t += ' Kaybettirenler: ' + ', '.join(f"{x[0]} ({_pct(x[2], 0)}, {_p(x[1])} puan)" for x in m['worst']) + '.'
-    tr = m.get('trades')
-    if tr:
-        parts = []
-        for x in tr[:5]:
-            fx = ('~' if x['est'] else '') + _tl(x['px']) + ' TL'
-            if x['k'] == 'buy':
-                parts.append(f"{x['s']} aldı ({fx}, fonun %{x['pct']:.1f})".replace('.', ','))
-            elif x['k'] == 'add':
-                parts.append(f"{x['s']} ekledi ({fx}, fonun %{x['pct']:.1f})".replace('.', ','))
-            else:
-                verb = 'tamamen sattı' if x['k'] == 'sell' else 'azalttı'
-                pn = ''
-                if x.get('cost') and x.get('pnl') is not None:
-                    pn = f", maliyet {_tl(x['cost'])} → {'kâr' if x['pnl'] >= 0 else 'zarar'} ~{_pct(abs(x['pnl']), 0)}"
-                parts.append(f"{x['s']} {verb} ({fx}{pn})")
-        t += ' İşlemler: ' + '; '.join(parts) + '.'
-    elif tr is not None:
-        t += ' Ay sonları arasında belirgin portföy değişikliği yok.'
-    return t
-
-
-# ── Metin ─────────────────────────────────────────────────────────────────────
 def _p(v, d=1):
     return ('+' if v >= 0 else '−') + f'{abs(v):.{d}f}'.replace('.', ',')
 
@@ -406,68 +404,91 @@ def _day(s):
     return f'{d.day} {AYLAR[d.month - 1]}'
 
 
+def _ay(ym):
+    return AYLAR[int(ym[5:]) - 1]
+
+
+def _mn(v):                                              # milyon TL, kısa
+    return (f'{v / 1e9:.1f} mr' if v >= 1e9 else f'{v / 1e6:.0f} mn').replace('.', ',')
+
+
+def _trade_short(x):
+    fx = ('~' if x['est'] else '') + _tl(x['px'])
+    if x['k'] in ('buy', 'add'):
+        return f"{x['s']} {'aldı' if x['k'] == 'buy' else 'ekledi'} ({fx})"
+    pn = f", {'kâr' if x['pnl'] >= 0 else 'zarar'} %{abs(x['pnl']):.0f}" if x.get('pnl') is not None else ''
+    return f"{x['s']} {'sattı' if x['k'] == 'sell' else 'azalttı'} ({fx}{pn})"
+
+
+def _month_text(m) -> str:
+    """Tek satır: getiri · neden · en büyük işlemler."""
+    t = f"{_ay(m['m'])} {_pct(m['ret'])} (BIST {_pct(m['bist'])})"
+    why = []
+    if m.get('best'):
+        why.append(', '.join(f"{x[0]} {_p(x[1])}" for x in m['best'][:2]))
+    if m.get('worst'):
+        why.append(', '.join(f"{x[0]} {_p(x[1])}" for x in m['worst'][:1]))
+    if m.get('resid') is not None and abs(m['resid']) >= 2 and abs(m['resid']) >= 0.5 * abs(m['ret']):
+        why.append(f"ay içi al-sat {_p(m['resid'])}")
+    if why:
+        t += ': ' + ' · '.join(why)
+    if m.get('trades'):
+        t += ' — ' + '; '.join(_trade_short(x) for x in m['trades'][:3])
+    f = m.get('flow')
+    if f and f['aum'] and (f['in'] + f['out']) > f['aum']:
+        t += f" — giriş {_mn(f['in'])}, çıkış {_mn(f['out'])} TL"
+    return t + '.'
+
+
 def _text(r) -> dict:
-    """Başlık + maddeler (düz Türkçe). Puan = yıllık getiriye katkı (yüzde puanı)."""
-    tot, bist = r['total'], r['bist']
-    head = (f"{r['code']}, {_day(r['start'])} kapanışından {_day(r['end'])} kapanışına {_pct(tot)} getiri sağladı "
-            f"(BIST100 aynı dönemde {_pct(bist)}).")
-    b = []
-    avg_w, avg_net = r['avg_stock_w'], r['avg_net']
-    hedged = avg_w is not None and avg_net is not None and avg_w - avg_net > 15
-    # duruş
-    if avg_w is not None:
-        if hedged:
-            b.append(f"Fon yıl boyunca ortalama {_pct(avg_w, 0)} hisse taşıdı ama vadeli (VİOP) kısa pozisyonlarla net hisse riskini "
-                     f"ortalama {_pct(avg_net, 0)}'e indirdi.")
-        elif avg_w < 60:
-            b.append(f"Fon yıl boyunca ortalama yalnızca {_pct(avg_w, 0)} hisse taşıdı; kalan kısım faiz/para piyasası ağırlıklıydı.")
-        elif avg_w > 100.5:
-            b.append(f"Fon yıl boyunca ortalama {_pct(avg_w, 0)} hisse taşıdı — fon değerinin üzerinde, yani borçla (kaldıraçlı) pozisyon.")
+    """Kısa: başlık + 'Nereden kazandı' (puan sırası) + 'Ne yaptı' (duruş, akış, büyük işlemler)."""
+    tot = r['total']
+    head = f"{_pct(tot)} getiri (BIST100 {_pct(r['bist'])}), {_day(r['start'])} → {_day(r['end'])}."
+    ms = [m for m in r['monthly']]
+    # Nereden
+    src = []
+    top_s = ', '.join(x[0] for x in r['top'][:3])
+    bad_s = ', '.join(x[0] for x in r['worst'][:2])
+    hs = f"Hisseler {_p(r['stocks'])} puan"
+    if top_s:
+        hs += f" (kazandıran: {top_s}" + (f"; kaybettiren: {bad_s})" if bad_s else ')')
+    src.append((abs(r['stocks']), hs))
+    if abs(r['futures']) >= 0.5:
+        src.append((abs(r['futures']), f"Vadeli (VİOP) {_p(r['futures'])} puan"
+                    + (' — yükselişte korunma maliyeti' if r['futures'] < 0 else '')))
+    if abs(r['cash']) >= 0.5:
+        src.append((abs(r['cash']), f"Faiz/nakit {_p(r['cash'])} puan" if r['cash'] > 0
+                    else f"Borçlanma faizi {_p(r['cash'])} puan"))
+    if abs(r['other']) >= 1:
+        big = sorted([m for m in ms if m.get('resid') is not None], key=lambda m: -abs(m['resid']))[:3]
+        big = [m for m in big if abs(m['resid']) >= 2]
+        src.append((abs(r['other']), f"Ay içi al-sat (raporlara yansımayan) {_p(r['other'])} puan"
+                    + (' — ' + ', '.join(f"{_ay(m['m'])} {_p(m['resid'])}" for m in big) if big else '')))
+    src.sort(key=lambda x: -x[0])
+    # Ne yaptı
+    did = []
+    w, net = r['avg_stock_w'], r['avg_net']
+    if w is not None:
+        if net is not None and w - net > 15:
+            did.append(f"Hisse aldı ama aynı anda vadeli açığa satarak riski düşürdü: ortalama %{w:.0f} hisse, net risk %{net:.0f}"
+                       + (' (piyasaya neredeyse kapalı).' if abs(net) < 30 else '.'))
+        elif w > 100.5:
+            did.append(f"Borçla hisse aldı: ortalama %{w:.0f} hisse (fon değerinin üstünde).")
+        elif w < 60:
+            did.append(f"Temkinli: ortalama yalnızca %{w:.0f} hisse, gerisi faizde.")
         else:
-            b.append(f"Fon yıl boyunca ortalama {_pct(avg_w, 0)} hisse ağırlığıyla çalıştı.")
-    # hisseler
-    s = r['stocks']
-    tops = ', '.join(f"{x[0]} {_p(x[1])}" for x in r['top'][:5])
-    line = f"Hisselerden gelen katkı {_p(s)} puan."
-    if tops:
-        line += f" En çok kazandıranlar: {tops} puan."
-    if r['worst']:
-        line += " En çok kaybettirenler: " + ', '.join(f"{x[0]} {_p(x[1])}" for x in r['worst'][:3]) + " puan."
-    if r['top'] and s > 0 and r['top'][0][1] > 0.4 * s:
-        line += f" Getirinin belirleyicisi {r['top'][0][0]} oldu."
-    b.append(line)
-    # vadeli
-    if abs(r['futures']) >= 0.3:
-        parts = ', '.join(f"{u} {_p(v)}" for u, v in sorted(r['fut_by'].items(), key=lambda x: -abs(x[1]))[:3])
-        if r['futures'] < 0:
-            b.append(f"Vadeli pozisyonlar {_p(r['futures'])} puan götürdü ({parts}): piyasa yükseldikçe kısa (korunma) "
-                     f"pozisyonları zarar yazdı — bu, düşüşe karşı alınan sigortanın maliyeti.")
-        else:
-            b.append(f"Vadeli pozisyonlar {_p(r['futures'])} puan kazandırdı ({parts}).")
-    # faiz
-    c = r['cash']
-    if c >= 2:
-        b.append(f"Hisse dışında tutulan kısım (repo, mevduat, para piyasası) faiz getirisiyle yaklaşık {_p(c)} puan katkı yaptı.")
-    elif c <= -2:
-        b.append(f"Kaldıraç (borçla hisse alımı) için ödenen faiz yaklaşık {_p(c)} puan maliyet yarattı.")
-    # kalan
-    o = r['other']
-    if abs(o) >= 3:
-        why = ('ay içi alım-satımların kazancı' if o > 0 else 'ay içi alım-satımların ve masrafların maliyeti')
-        line = (f"Kalan {_p(o)} puan ay sonu raporlarıyla açıklanamıyor: {why}, temettüler ve halka arzlar. "
-                "(Raporlar portföyün yalnızca ay sonu fotoğrafı.)")
-        if abs(o) > max(10, 0.35 * abs(tot)):
-            line += " Bu kadar büyük bir pay, fonun ay içinde aktif alım-satım yaptığına işaret ediyor."
-        b.append(line)
-    # en iyi / en kötü ay
-    ms = [m for m in r['monthly'] if m['ret'] is not None]
-    if len(ms) >= 3:
-        best, worst = max(ms, key=lambda m: m['ret']), min(ms, key=lambda m: m['ret'])
-        tb = f" (en çok {best['best'][0][0]} {_p(best['best'][0][1])} puan)" if best.get('best') else ''
-        tw = f" (en çok {worst['worst'][0][0]} {_p(worst['worst'][0][1])} puan)" if worst.get('worst') else ''
-        b.append(f"En iyi ay {AYLAR[int(best['m'][5:]) - 1]} {_pct(best['ret'])}{tb}; "
-                 f"en zayıf ay {AYLAR[int(worst['m'][5:]) - 1]} {_pct(worst['ret'])}{tw}.")
-    return {'head': head, 'bullets': b, 'months': [_month_text(m) for m in r['monthly']]}
+            did.append(f"Klasik hisse fonu: ortalama %{w:.0f} hisse.")
+    heavy = [m for m in ms if m.get('flow') and m['flow']['aum'] and (m['flow']['in'] + m['flow']['out']) > m['flow']['aum']]
+    if heavy:
+        m = max(heavy, key=lambda m: (m['flow']['in'] + m['flow']['out']) / m['flow']['aum'])
+        did.append(f"Yoğun para giriş-çıkışı: ör. {_ay(m['m'])}'da {_mn(m['flow']['in'])} TL giriş, {_mn(m['flow']['out'])} TL çıkış "
+                   f"(fon ~{_mn(m['flow']['aum'])} TL).")
+    trades = [(m['m'], x) for m in ms for x in (m.get('trades') or [])]
+    trades.sort(key=lambda t: -t[1]['pct'])
+    if trades:
+        did.append('En büyük işlemler: ' + '; '.join(f"{_ay(mm)}: {_trade_short(x)}" for mm, x in trades[:3]) + '.')
+    return {'head': head, 'src': [x[1] for x in src], 'did': did, 'bullets': [],
+            'months': [_month_text(m) for m in ms]}
 
 
 def build(only=None, log=print):
