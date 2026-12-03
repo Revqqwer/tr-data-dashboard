@@ -281,7 +281,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
                         'best': [x for x in contrib if x[1] >= 0.3][:3],
                         'worst': [x for x in contrib[::-1] if x[1] <= -0.3][:2],
                         'trades': _trades(con, code, per if prior else None, ym if ym in reps else None, b0, b1, px, fv, reps)})
-    total = (nav.after(months[-1][2]) / v0 - 1) * 100
+    total = ((nav.after(months[-1][2]) or nav.v[-1]) / v0 - 1) * 100
     b_tot = (bist.asof(months[-1][2]) / bist.asof(months[0][1]) - 1) * 100
     st = sorted(stock_pts.items(), key=lambda x: -x[1])
     res = {
