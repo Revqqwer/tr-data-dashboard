@@ -460,9 +460,9 @@ def _month_text(m) -> str:
     """Tek satır: getiri · neden · en büyük işlemler."""
     t = f"{_ay(m['m'])} {_pct(m['ret'])} (BIST {_pct(m['bist'])}"
     if m.get('net') is not None:
-        t += f", net hisse riski %{m['net']:.0f}"
+        t += f", net hisse riski {_pct(m['net'], 0)}"
         if m.get('w') is not None and m['w'] - m['net'] > 15:
-            t += f" / hisse %{m['w']:.0f}"
+            t += f" / hisse {_pct(m['w'], 0)}"
     t += ')'
     why = []
     if m.get('best'):
