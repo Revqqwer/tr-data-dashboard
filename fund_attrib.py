@@ -404,6 +404,9 @@ def _day(s):
     return f'{d.day} {AYLAR[d.month - 1]}'
 
 
+_LOC = ['ta', 'ta', 'ta', 'da', 'ta', 'da', 'da', 'ta', 'de', 'de', 'da', 'ta']
+
+
 def _ay(ym):
     return AYLAR[int(ym[5:]) - 1]
 
@@ -433,7 +436,7 @@ def _month_text(m) -> str:
     if why:
         t += ': ' + ' · '.join(why)
     if m.get('trades'):
-        t += ' — ' + '; '.join(_trade_short(x) for x in m['trades'][:3])
+        t += ' — ' + '; '.join(_trade_short(x) for x in m['trades'][:2])
     f = m.get('flow')
     if f and f['aum'] and (f['in'] + f['out']) > f['aum']:
         t += f" — giriş {_mn(f['in'])}, çıkış {_mn(f['out'])} TL"
@@ -481,7 +484,7 @@ def _text(r) -> dict:
     heavy = [m for m in ms if m.get('flow') and m['flow']['aum'] and (m['flow']['in'] + m['flow']['out']) > m['flow']['aum']]
     if heavy:
         m = max(heavy, key=lambda m: (m['flow']['in'] + m['flow']['out']) / m['flow']['aum'])
-        did.append(f"Yoğun para giriş-çıkışı: ör. {_ay(m['m'])}'da {_mn(m['flow']['in'])} TL giriş, {_mn(m['flow']['out'])} TL çıkış "
+        did.append(f"Yoğun para giriş-çıkışı: ör. {_ay(m['m'])}'{_LOC[int(m['m'][5:]) - 1]} {_mn(m['flow']['in'])} TL giriş, {_mn(m['flow']['out'])} TL çıkış "
                    f"(fon ~{_mn(m['flow']['aum'])} TL).")
     trades = [(m['m'], x) for m in ms for x in (m.get('trades') or [])]
     trades.sort(key=lambda t: -t[1]['pct'])
