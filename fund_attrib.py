@@ -273,8 +273,11 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
         k = va / v0 * 100                                   # puan çarpanı
         prior = [p for p in periods if p < ym]
         per = prior[-1] if prior else (ym if ym in reps else None)
+        y_, m_ = int(ym[:4]), int(ym[5:])
+        prev_ym = f'{y_ - 1}-12' if m_ == 1 else f'{y_}-{m_ - 1:02d}'
+        stale = per if (prior and per < prev_ym) else None        # önceki ay sonu raporu henüz yok → eski portföy
         if per is None:
-            monthly.append({'m': ym, 'ret': rf * 100, 'per': None, 'top': None, 'resid': rf * k, 'flow': fl(ym),
+            monthly.append({'m': ym, 'ret': rf * 100, 'per': None, 'top': None, 'resid': rf * k, 'flow': fl(ym), 'to': b1,
                             'bist': (bist.asof(b1) / bist.asof(b0) - 1) * 100})
             no_rep.append(ym)
             resid_pts += rf * k
@@ -339,7 +342,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
         top = contrib[0][:2] if contrib else None
         monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top, 'resid': (rf - c_sum - c_cash) * k, 'carry': m_carry * k,
                         'w': w_sum * 100, 'net': (w_sum + fut_net) * 100,
-                        'flow': fl(ym),
+                        'flow': fl(ym), 'stale': stale, 'to': b1,
                         'parts': {'hisse': round(c_st * 100, 2), 'vadeli': round((c_sum - c_st - m_carry) * 100, 2),
                                   'prim': round(m_carry * 100, 2), 'faiz': round(c_cash * 100, 2),
                                   'diger': round((rf - c_sum - c_cash) * 100, 2)},
@@ -362,7 +365,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
         'worst': [[s, v, names.get(s)] for s, v in st[::-1][:4] if v < 0],
         'avg_stock_w': statistics.mean(w_hist) if w_hist else None,
         'avg_net': statistics.mean(net_hist) if net_hist else None,
-        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades', 'resid', 'w', 'net', 'flow', 'carry', 'parts', 'hedge')}
+        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades', 'resid', 'w', 'net', 'flow', 'carry', 'parts', 'hedge', 'stale', 'to')}
                     for x in monthly],
         'reports': sorted({x['per'] for x in monthly if x['per']} | {x['m'] for x in monthly if x['m'] in reps}),
         'notes': sorted(set(notes)) + ([f"{_span(no_rep)} için KAP raporu yok"] if no_rep else []),
@@ -535,6 +538,8 @@ def _text(r) -> dict:
             did.append(f"Klasik hisse fonu: ortalama %{w:.0f} hisse.")
     sh = {}
     for m in ms:
+        if m.get('stale'):
+            continue
         for u, wpct, _c in (m.get('hedge') or []):
             if wpct <= -1:
                 sh.setdefault(u, []).append((m['m'], wpct))
