@@ -200,6 +200,13 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px):
     if nav is None or not nav.d or not months:
         return None
     periods = sorted(reps)
+    while months and not any(p <= months[0][0] for p in periods):      # yıl içinde açılan fon: fiyatı yatay, raporu yok
+        va, vb = nav.after(months[0][1]), nav.after(months[0][2])
+        if va and vb and abs(vb / va - 1) > 0.001:
+            break
+        months = months[1:]
+    if not months:
+        return None
     v0 = nav.after(months[0][1])
     if not v0:
         return None
@@ -335,8 +342,12 @@ def _trades(con, code, p0, p1, b0, b1, px, fv, reps):
         else:
             kind = 'sell' if not l1 else 'cut'
             cost = a[st]['avg_cost'] if st in a else None
+            ser = px(st)
+            lo, hi = (min(ser.v), max(ser.v)) if ser.v else (0, 0)
+            if cost and not (0.7 * lo <= cost <= 1.3 * hi):     # maliyet bölünme/bedelsiz öncesi fiyatla → kâr hesaplanamaz
+                cost = None
             out.append({'s': st, 'k': kind, 'lots': dl, 'px': avg, 'est': True, 'cost': cost,
-                        'pnl': (avg / cost - 1) * 100 if cost and 0.2 * avg < cost < 5 * avg else None,
+                        'pnl': (avg / cost - 1) * 100 if cost else None,
                         'pct': tl / size * 100})
     out.sort(key=lambda x: -x['pct'])
     return out[:8]
@@ -452,9 +463,10 @@ def _text(r) -> dict:
     ms = [m for m in r['monthly'] if m['ret'] is not None]
     if len(ms) >= 3:
         best, worst = max(ms, key=lambda m: m['ret']), min(ms, key=lambda m: m['ret'])
-        t = lambda m: (f" (en büyük katkı {m['top'][0]} {_p(m['top'][1])} puan)" if m.get('top') and abs(m['top'][1]) >= 0.3 else '')  # noqa: E731
-        b.append(f"En iyi ay {AYLAR[int(best['m'][5:]) - 1]} {_pct(best['ret'])}{t(best)}; "
-                 f"en zayıf ay {AYLAR[int(worst['m'][5:]) - 1]} {_pct(worst['ret'])}{t(worst)}.")
+        tb = f" (en çok {best['best'][0][0]} {_p(best['best'][0][1])} puan)" if best.get('best') else ''
+        tw = f" (en çok {worst['worst'][0][0]} {_p(worst['worst'][0][1])} puan)" if worst.get('worst') else ''
+        b.append(f"En iyi ay {AYLAR[int(best['m'][5:]) - 1]} {_pct(best['ret'])}{tb}; "
+                 f"en zayıf ay {AYLAR[int(worst['m'][5:]) - 1]} {_pct(worst['ret'])}{tw}.")
     return {'head': head, 'bullets': b, 'months': [_month_text(m) for m in r['monthly']]}
 
 
