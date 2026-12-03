@@ -99,7 +99,7 @@ def fetch_ohlc(symbol: str, exchange: str = '', n_bars: int = 250) -> dict:
     return results
 
 
-def _fetch_tv_ws(symbol: str, exchange: str = 'BIST', n_bars: int = 300) -> dict:
+def _fetch_tv_ws(symbol: str, exchange: str = 'BIST', n_bars: int = 300, adjustment: str = 'splits') -> dict:
     """
     Fetch daily close prices from TradingView via WebSocket.
     Uses only websocket-client (pip install websocket-client) — no tvdatafeed needed.
@@ -150,7 +150,7 @@ def _fetch_tv_ws(symbol: str, exchange: str = 'BIST', n_bars: int = 300) -> dict
     def on_open(ws):
         _send(ws, 'set_auth_token', ['unauthorized_user_token'])
         _send(ws, 'chart_create_session', [chart_sess, ''])
-        sym_json = json.dumps({'symbol': f'{exchange}:{symbol}', 'adjustment': 'splits'})
+        sym_json = json.dumps({'symbol': f'{exchange}:{symbol}', 'adjustment': adjustment})
         _send(ws, 'resolve_symbol', [chart_sess, 'sds_sym_1', f'={sym_json}'])
         _send(ws, 'create_series', [chart_sess, 's1', 's1', 'sds_sym_1', 'D', n_bars, ''])
 

@@ -51,9 +51,12 @@ def _tv(sym: str, n_bars: int) -> dict:
     if _ROOT not in sys.path:
         sys.path.insert(0, _ROOT)
     from tv_ws import _fetch_tv_ws, resolve_bist_symbol
+    adj = 'splits'
+    if sym.endswith('#D'):                                  # temettü + bölünme düzeltmeli (toplam getiri)
+        sym, adj = sym[:-2], 'dividends'
     exch, s = ('FX_IDC', 'USDTRY') if sym == 'USDTRY' else ('BIST', resolve_bist_symbol(sym))
     box = {}
-    t = threading.Thread(target=lambda: box.update(r=_fetch_tv_ws(s, exch, n_bars=n_bars)), daemon=True)
+    t = threading.Thread(target=lambda: box.update(r=_fetch_tv_ws(s, exch, n_bars=n_bars, adjustment=adj)), daemon=True)
     t.start()
     t.join(20)
     return box.get('r') or {}
@@ -134,6 +137,29 @@ def _months(bist: _Series, nav_last: str):
         out.append((ym, prev, days[-1]))
         prev = days[-1]
     return out
+
+
+def _fut_ret(spot: _Series, settle, expiry, b0, b1):
+    """
+    Vadeli kontratın ay içi getirisi: ay başı uzlaşma fiyatından, ay sonunda vadeye kalan prim kadar yukarıda kabul edilen fiyata.
+    Prim (uzlaşma ÷ spot − 1) vadeye kadar doğrusal erir; vadesi bu ay dolan kontratta ay sonu fiyat = spot.
+    Fiyat birimi spotla uyuşmuyorsa (endeks/döviz çarpanı) spot getirisine düşer.
+    """
+    p0, p1 = spot.asof(b0), spot.asof(b1)
+    if not p0 or not p1:
+        return 0.0
+    r_spot = p1 / p0 - 1
+    if not settle or not (0.85 < settle / p0 < 1.2) or not expiry:
+        return r_spot
+    basis = settle / p0 - 1
+    try:
+        y, m = int(expiry[:4]), int(expiry[5:7])
+        exp = datetime.date(y + (m == 12), m % 12 + 1, 1) - datetime.timedelta(days=1)
+        d0, d1 = datetime.date.fromisoformat(b0), datetime.date.fromisoformat(b1)
+        left = max(0.0, (exp - d1).days / max(1, (exp - d0).days))
+    except (ValueError, TypeError):
+        return r_spot
+    return p1 * (1 + basis * left) / settle - 1
 
 
 def _ret(s: _Series, b0, b1):
@@ -235,7 +261,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
     if not v0:
         return None
     stock_pts, fut_pts = {}, {}
-    cash_pts = resid_pts = 0.0
+    cash_pts = resid_pts = carry_pts = 0.0
     names = {}
     monthly, notes, no_rep = [], [], []
     w_hist, net_hist, missing_w = [], [], 0.0
@@ -268,7 +294,9 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
                 continue
             w_sum += w
             names.setdefault(h['stock'], h['name'])
-            r = _ret(px(h['stock']), b0, b1)
+            r = _ret(px(h['stock'] + '#D'), b0, b1)
+            if r is None:
+                r = _ret(px(h['stock']), b0, b1)
             if r is None:
                 missing_w += w
                 continue
@@ -276,10 +304,10 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
             c_sum += c
             stock_pts[h['stock']] = stock_pts.get(h['stock'], 0) + c * k
             contrib.append((h['stock'], c * 100, r * 100))
-        fut_net = 0.0
+        fut_net = m_carry = 0.0
         if fv:
-            for d in con.execute('SELECT underlying, contract, side, notional FROM kap_derivs WHERE fund_code=? AND period=?',
-                                 (code, per)):
+            for d in con.execute('SELECT underlying, contract, side, notional, settle, expiry FROM kap_derivs '
+                                 'WHERE fund_code=? AND period=?', (code, per)):
                 sg = -1 if d['side'] == 'short' else (1 if d['side'] == 'long' else 0)
                 u = d['underlying'] or d['contract']
                 f = sg * (d['notional'] or 0) / fv
@@ -287,11 +315,15 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
                     continue
                 if u != 'USDTRY':
                     fut_net += f
-                r = _ret(px(u), b0, b1)
+                ser = px(u)
+                r = _ret(ser, b0, b1)
                 if r is None:
                     continue
-                c_sum += f * r
+                rf_ = _fut_ret(ser, d['settle'], d['expiry'], b0, b1)
+                c_sum += f * rf_
                 fut_pts[u] = fut_pts.get(u, 0) + f * r * k
+                carry_pts += f * (rf_ - r) * k
+                m_carry += f * (rf_ - r)
         cash_w = 1 - w_sum
         c_cash = cash_w * mm_ret.get(ym, 0)
         cash_pts += c_cash * k
@@ -300,7 +332,7 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
         net_hist.append((w_sum + fut_net) * 100)
         contrib.sort(key=lambda x: -x[1])
         top = contrib[0][:2] if contrib else None
-        monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top, 'resid': (rf - c_sum - c_cash) * k,
+        monthly.append({'m': ym, 'ret': rf * 100, 'per': per, 'top': top, 'resid': (rf - c_sum - c_cash) * k, 'carry': m_carry * k,
                         'w': w_sum * 100, 'net': (w_sum + fut_net) * 100,
                         'flow': fl(ym),
                         'bist': (bist.asof(b1) / bist.asof(b0) - 1) * 100,
@@ -313,13 +345,14 @@ def _fund(con, code, name, nav, reps, months, mm_ret, bist, px, flows=None):
     res = {
         'code': code, 'name': name, 'start': months[0][1], 'end': months[-1][2],
         'total': total, 'bist': b_tot,
-        'stocks': sum(stock_pts.values()), 'futures': sum(fut_pts.values()), 'cash': cash_pts, 'other': resid_pts,
+        'stocks': sum(stock_pts.values()), 'futures': sum(fut_pts.values()), 'carry': carry_pts, 'cash': cash_pts,
+        'other': resid_pts,
         'fut_by': fut_pts,
         'top': [[s, v, names.get(s)] for s, v in st[:6] if v > 0],
         'worst': [[s, v, names.get(s)] for s, v in st[::-1][:4] if v < 0],
         'avg_stock_w': statistics.mean(w_hist) if w_hist else None,
         'avg_net': statistics.mean(net_hist) if net_hist else None,
-        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades', 'resid', 'w', 'net', 'flow')}
+        'monthly': [{k2: x.get(k2) for k2 in ('m', 'ret', 'bist', 'top', 'best', 'worst', 'trades', 'resid', 'w', 'net', 'flow', 'carry')}
                     for x in monthly],
         'reports': sorted({x['per'] for x in monthly if x['per']} | {x['m'] for x in monthly if x['m'] in reps}),
         'notes': sorted(set(notes)) + ([f"{_span(no_rep)} için KAP raporu yok"] if no_rep else []),
@@ -425,12 +458,19 @@ def _trade_short(x):
 
 def _month_text(m) -> str:
     """Tek satır: getiri · neden · en büyük işlemler."""
-    t = f"{_ay(m['m'])} {_pct(m['ret'])} (BIST {_pct(m['bist'])})"
+    t = f"{_ay(m['m'])} {_pct(m['ret'])} (BIST {_pct(m['bist'])}"
+    if m.get('net') is not None:
+        t += f", net hisse riski %{m['net']:.0f}"
+        if m.get('w') is not None and m['w'] - m['net'] > 15:
+            t += f" / hisse %{m['w']:.0f}"
+    t += ')'
     why = []
     if m.get('best'):
         why.append(', '.join(f"{x[0]} {_p(x[1])}" for x in m['best'][:2]))
     if m.get('worst'):
         why.append(', '.join(f"{x[0]} {_p(x[1])}" for x in m['worst'][:1]))
+    if m.get('carry') and abs(m['carry']) >= 1:
+        why.append(f"vadeli primi {_p(m['carry'])}")
     if m.get('resid') is not None and abs(m['resid']) >= 2 and abs(m['resid']) >= 0.5 * abs(m['ret']):
         why.append(f"ay içi al-sat {_p(m['resid'])}")
     if why:
@@ -459,6 +499,8 @@ def _text(r) -> dict:
     if abs(r['futures']) >= 0.5:
         src.append((abs(r['futures']), f"Vadeli (VİOP) {_p(r['futures'])} puan"
                     + (' — yükselişte korunma maliyeti' if r['futures'] < 0 else '')))
+    if abs(r.get('carry') or 0) >= 0.5:
+        src.append((abs(r['carry']), f"Vadeli primi (hisse al + vadeli sat arbitrajı) {_p(r['carry'])} puan"))
     if abs(r['cash']) >= 0.5:
         src.append((abs(r['cash']), f"Faiz/nakit {_p(r['cash'])} puan" if r['cash'] > 0
                     else f"Borçlanma faizi {_p(r['cash'])} puan"))
@@ -508,8 +550,9 @@ def build(only=None, log=print):
     tcon = sqlite3.connect(TEFAS_DB, timeout=60)
     syms = {'XU100'}
     q = ','.join('?' * len(codes))
-    syms |= {r[0] for r in con.execute(f"SELECT DISTINCT stock FROM kap_holdings WHERE fund_code IN ({q}) AND period >= '{YEAR - 1}-12'",
-                                      list(codes))}
+    stocks = {r[0] for r in con.execute(f"SELECT DISTINCT stock FROM kap_holdings WHERE fund_code IN ({q}) AND period >= '{YEAR - 1}-12'",
+                                        list(codes))}
+    syms |= stocks | {s + '#D' for s in stocks}
     syms |= {r[0] or r[1] for r in con.execute(f"SELECT DISTINCT underlying, contract FROM kap_derivs WHERE fund_code IN ({q}) "
                                                f"AND period >= '{YEAR - 1}-12'", list(codes))}
     t0 = time.time()
