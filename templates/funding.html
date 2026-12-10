@@ -18,128 +18,76 @@
 <style>
   *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
   html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-  :root{--bg:#f5f6f8;--surface:#fff;--surface2:#f0f2f6;--border:#e0e3e8;--text:#1a1d23;--muted:#6b7280;--accent:#2563eb;--green:#16a34a;--red:#dc2626;--amber:#d97706;--grid:#e8ebf0}
-  :root[data-theme="dark"]{--bg:#0f1420;--surface:#161d2e;--surface2:#101726;--border:#26314a;--text:#e8edf7;--muted:#8b9ab8;--accent:#5aa9ff;--green:#22c55e;--red:#ef4444;--amber:#f59e0b;--grid:#1e2940}
+  :root{--bg:#f5f6f8;--surface:#fff;--surface2:#f0f2f6;--border:#e0e3e8;--text:#1a1d23;--muted:#6b7280;--accent:#2563eb;--green:#16a34a;--red:#dc2626;--grid:#e8ebf0}
+  :root[data-theme="dark"]{--bg:#0f1420;--surface:#161d2e;--surface2:#101726;--border:#26314a;--text:#e8edf7;--muted:#8b9ab8;--accent:#5aa9ff;--green:#22c55e;--red:#ef4444;--grid:#1e2940}
   body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
-  .wrap{max-width:1100px;margin:0 auto;padding:18px 16px 56px}
+  .wrap{max-width:640px;margin:0 auto;padding:18px 16px 56px}
   .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px;min-width:0}
-  .pos{color:var(--green)} .neg{color:var(--red)} .dim{color:var(--muted)} .warn{color:var(--amber)}
-  .acc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
-  .slot{background:var(--accent);color:#fff;font-weight:800;border-radius:8px;padding:3px 9px;font-size:13px}
-  .acc-head h2{font-size:19px;font-weight:800}
-  .badge{font-size:11px;font-weight:700;border-radius:999px;padding:3px 10px;border:1px solid var(--border);color:var(--muted)}
-  .badge.funded{background:rgba(34,197,94,.12);border-color:var(--green);color:var(--green)}
-  .meta{font-size:12.5px;color:var(--muted);margin-left:auto}
-  .meta a{color:var(--accent);text-decoration:none}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
-  .stat{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;min-width:0}
-  .stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
-  .stat .val{font-size:21px;font-weight:800;margin-top:5px;font-variant-numeric:tabular-nums}
-  .stat .note{font-size:12px;color:var(--muted);margin-top:4px}
-  h3{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:16px 0 8px}
-  .tscroll{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;font-size:13.5px}
-  td{padding:9px 8px;border-bottom:1px solid var(--grid);vertical-align:top}
-  td.k{color:var(--muted);white-space:nowrap;width:1%;padding-right:18px;font-weight:600}
-  td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-  .bar{height:8px;background:var(--grid);border-radius:99px;overflow:hidden;margin-top:8px}
-  .bar>i{display:block;height:100%;background:var(--green);border-radius:99px}
-  .callout{border-left:3px solid var(--amber);background:var(--surface2);border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.5;margin-top:10px}
-  textarea{width:100%;min-height:110px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font:inherit;font-size:14px;resize:vertical}
-  .row{display:flex;gap:10px;align-items:center;margin-top:8px}
-  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:8px 16px;font-weight:700;cursor:pointer;font-size:13px}
-  button.ghost{background:transparent;color:var(--muted);border:1px solid var(--border)}
-  .saved{font-size:12.5px;color:var(--muted)}
+  .head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .head h2{font-size:17px;font-weight:800}
+  .head span{font-size:12px;color:var(--muted)}
+  .head a{color:var(--accent);text-decoration:none;font-size:12px;margin-left:auto}
+  .line{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--grid);font-size:15px}
+  .line:last-of-type{border-bottom:0}
+  .line .k{color:var(--muted)}
+  .line .v{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+  .line .v small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  .stop{margin-top:12px;background:var(--surface2);border-radius:10px;padding:12px 14px;font-size:14.5px;line-height:1.55}
+  textarea{width:100%;min-height:70px;background:var(--surface2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:9px 11px;font:inherit;font-size:13.5px;resize:vertical;margin-top:12px}
+  .row{display:flex;gap:10px;align-items:center;margin-top:6px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:7px 14px;font-weight:700;cursor:pointer;font-size:12.5px}
+  .saved{font-size:12px;color:var(--muted)}
   .empty{text-align:center;color:var(--muted);padding:28px 18px}
-  details summary{cursor:pointer;color:var(--muted);font-size:13px}
-  #jsonEdit{min-height:320px;font-family:Consolas,monospace;font-size:12.5px;margin-top:10px}
+  details summary{cursor:pointer;color:var(--muted);font-size:12.5px}
+  #jsonEdit{min-height:300px;font-family:Consolas,monospace;font-size:12px}
 </style>
 </head>
 <body>
 <div class="wrap">
-{% macro usd(v) %}{% if v is not none %}{% if v < 0 %}-{% endif %}${{ "{:,.2f}".format(v|abs) }}{% else %}–{% endif %}{% endmacro %}
+{% macro usd(v) %}{% if v < 0 %}-{% endif %}${{ "{:,.0f}".format(v|abs) }}{% endmacro %}
 
 {% for a in data.accounts %}
 {% set p = a.payout or {} %}
 {% set perf = p.performance or 0 %}
-{% set need_total = ((p.best_day or 0) * 100 / (p.best_day_pct or 40)) %}
-{% set need_total = [need_total, p.min_amount or 0]|max %}
-{% set remaining = need_total - perf %}
-{% set base = (a.scaled or a.initial) %}
-<div class="card" data-idx="{{ loop.index0 }}">
-  <div class="acc-head">
-    <span class="slot">#{{ a.slot or loop.index }}</span>
-    <h2>{{ a.firm }} · {{ a.name }}</h2>
-    <span class="badge {{ 'funded' if a.stage == 'Funded' }}">{{ a.stage }}</span>
-    <span class="meta">ID {{ a.account_id }} · {{ a.platform }} · Başlangıç {{ a.started }} · Güncelleme {{ a.as_of }}
-      {% if a.dashboard_url %} · <a href="{{ a.dashboard_url }}" target="_blank" rel="noopener">Dashboard ↗</a>{% endif %}</span>
+{% set target = [(p.best_day or 0) * 100 / (p.best_day_pct or 40), p.min_amount or 0]|max %}
+{% set left = target - perf %}
+{% set day_cap = [(p.best_day or 0) - 5, 1]|max %}
+{% set days = (left / day_cap)|round(0, 'ceil')|int if left > 0 else 0 %}
+{% set room = a.balance - a.max_loss.level %}
+{% set n = a.risk_trades or 5 %}
+<div class="card">
+  <div class="head">
+    <h2>#{{ a.slot or loop.index }} {{ a.firm }}</h2>
+    <span>{{ a.name }} · {{ a.stage }} · {{ a.as_of }}</span>
+    {% if a.dashboard_url %}<a href="{{ a.dashboard_url }}" target="_blank" rel="noopener">Dashboard ↗</a>{% endif %}
   </div>
 
-  <div class="stats">
-    <div class="stat"><div class="lbl">Bakiye</div><div class="val">{{ usd(a.balance) }}</div>
-      <div class="note">Başlangıç {{ usd(a.initial) }}{% if a.scaled and a.scaled != a.initial %} · ölçeklenmiş {{ usd(a.scaled) }}{% endif %}</div></div>
-    <div class="stat"><div class="lbl">Toplam getiri</div>
-      {% set pr = (a.balance - a.initial) / a.initial * 100 %}
-      <div class="val {{ 'pos' if pr >= 0 else 'neg' }}">{{ '%+.2f'|format(pr) }}%</div>
-      <div class="note">{{ usd(a.balance - a.initial) }}</div></div>
-    <div class="stat"><div class="lbl">Max zarara mesafe</div><div class="val">{{ usd(a.balance - a.max_loss.level) }}</div>
-      <div class="note">Seviye {{ usd(a.max_loss.level) }}</div></div>
-    <div class="stat"><div class="lbl">Günlük limit</div><div class="val">{{ usd(a.daily.amount) }}</div>
-      <div class="note">%{{ a.daily.pct }}{% if a.daily.level_today %} · bugünkü seviye {{ usd(a.daily.level_today) }}{% endif %}</div></div>
-  </div>
-
-  {% if p %}
-  <h3>Payout durumu</h3>
-  <div class="stats">
-    <div class="stat"><div class="lbl">Dönem performansı</div><div class="val {{ 'pos' if perf >= 0 else 'neg' }}">{{ usd(perf) }}</div>
-      <div class="note">Payout'a sayılan kâr (son payout'tan beri)</div></div>
-    <div class="stat"><div class="lbl">Best day (%{{ p.best_day_pct }})</div><div class="val">{{ usd(p.best_day) }}</div>
-      <div class="note">Gereken dönem kârı ≥ {{ usd(need_total) }}</div></div>
-    <div class="stat"><div class="lbl">Payout'a kalan</div><div class="val warn">{{ usd(remaining if remaining > 0 else 0) }}</div>
-      <div class="note">Hedef bakiye {{ usd(base + need_total) }}</div>
-      <div class="bar"><i style="width:{{ [[perf / need_total * 100, 0]|max, 100]|min if need_total else 0 }}%"></i></div></div>
-    <div class="stat"><div class="lbl">Kâr payı / çekilen</div><div class="val">%{{ p.split }}</div>
-      <div class="note">Toplam çekilen {{ usd(p.total_paid) }} ({{ p.payout_count }} payout)</div></div>
-  </div>
-  {% if remaining > 0 %}
-  <div class="callout">
-    Payout için dönem kârının <b>{{ usd(need_total) }}</b> olması gerekiyor{% if perf < 0 %} (önce {{ usd(-perf) }} zararı kapatmak dahil){% endif %}: <b>{{ usd(remaining) }}</b> daha.
-    Hiçbir günün kapanış kârı <b>{{ usd(p.best_day) }}</b>'ı geçmemeli, yoksa hedef büyür.
-    Günde ~{{ usd([p.best_day - 6, 0]|max) }} ile en az <b>{{ (remaining / ([p.best_day - 6, 1]|max))|round(0, 'ceil')|int }} kârlı gün</b> lazım.
-  </div>
-  {% endif %}
+  <div class="line"><span class="k">Şu an</span><span class="v {{ 'pos' if perf >= 0 else 'neg' }}">{{ usd(perf) }}</span></div>
+  <div class="line"><span class="k">Hedef</span><span class="v">{{ usd(target) }}<small>{{ usd(left) }} kaldı</small></span></div>
+  <div class="line"><span class="k">Daily drawdown</span><span class="v">{{ usd(a.daily.amount) }}</span></div>
+  <div class="line"><span class="k">Total drawdown</span><span class="v">{{ usd(a.max_loss.amount) }}<small>{{ usd(room) }} hakkın kaldı</small></span></div>
+  {% if days %}
+  <div class="line"><span class="k">Best day için</span><span class="v">günde {{ usd(left / days) }}<small>{{ days }} gün · hiçbir gün {{ usd(p.best_day) }}'ı geçme</small></span></div>
   {% endif %}
 
-  {% if a.stats %}
-  <h3>İstatistik</h3>
-  <div class="tscroll"><table><tr>
-    <td class="k">Ort. kazanç</td><td class="pos">{{ usd(a.stats.avg_win) }}</td>
-    <td class="k">Ort. kayıp</td><td class="neg">{{ usd(a.stats.avg_loss) }}</td>
-    <td class="k">Kazanma oranı</td><td>%{{ a.stats.win_rate }}</td>
-    <td class="k">R:R</td><td>{{ a.stats.rr }}</td>
-  </tr></table></div>
-  {% endif %}
+  <div class="stop">
+    {{ n }} trade'de hesabı kaybedecekmişsin gibi düşün:
+    <b>{{ usd(room) }}</b> hakkın var → trade başına <b>{{ usd(room / n) }}</b> stop.
+  </div>
 
-  <h3>Kurallar</h3>
-  <div class="tscroll"><table>
-    {% for k, v in a.rules %}<tr><td class="k">{{ k }}</td><td>{{ v }}</td></tr>{% endfor %}
-  </table></div>
-
-  <h3>Notlarım</h3>
-  <textarea class="notes" placeholder="Bu hesapla ilgili notların…">{{ a.notes or '' }}</textarea>
-  <div class="row"><button onclick="saveNotes({{ loop.index0 }}, this)">Notu kaydet</button><span class="saved"></span></div>
+  <textarea class="notes" placeholder="Not…">{{ a.notes or '' }}</textarea>
+  <div class="row"><button onclick="saveNotes({{ loop.index0 }}, this)">Kaydet</button><span class="saved"></span></div>
 </div>
 {% else %}
 <div class="card empty">Henüz hesap eklenmedi.</div>
 {% endfor %}
 
-<div class="card">
-  <details>
-    <summary>Veriyi düzenle (JSON) — hesap ekle / güncelle</summary>
-    <textarea id="jsonEdit"></textarea>
-    <div class="row"><button onclick="saveJson(this)">Kaydet ve yenile</button><span class="saved" id="jsonMsg"></span></div>
-  </details>
-</div>
+<details>
+  <summary>Veriyi düzenle (JSON)</summary>
+  <textarea id="jsonEdit"></textarea>
+  <div class="row"><button onclick="saveJson(this)">Kaydet ve yenile</button><span class="saved" id="jsonMsg"></span></div>
+</details>
 </div>
 
 <script id="fundingData" type="application/json">{{ data|tojson }}</script>
