@@ -1,5 +1,5 @@
-﻿from flask import Flask, jsonify, render_template, session, redirect, url_for, request, send_from_directory
-import sqlite3, os, secrets, string, smtplib, random, hmac
+﻿from flask import Flask, jsonify, render_template, session, redirect, url_for, request, send_from_directory, abort
+import sqlite3, os, secrets, string, smtplib, random, hmac, json
 from datetime import datetime, timedelta
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
@@ -1237,6 +1237,41 @@ def destek_page():
 @app.route('/global-portfoy')
 def global_portfoy_page():
     return render_template('global_portfoy.html')
+
+
+# Funding hesapları: kişisel veri, repo PUBLIC olduğu için gitignore'lu JSON'da (PA'da yaşar)
+FUNDING_PATH = os.path.join(os.path.dirname(__file__), 'data', 'funding.json')
+
+
+def _funding_load() -> dict:
+    try:
+        with open(FUNDING_PATH, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {'accounts': []}
+
+
+@app.route('/funding')
+def funding_page():
+    # Yalnızca admin; diğerlerine sayfa yokmuş gibi 404
+    if not _admin_ok():
+        abort(404)
+    return render_template('funding.html', data=_funding_load())
+
+
+@app.route('/api/funding', methods=['POST'])
+def api_funding_save():
+    """Tüm funding verisini kaydeder (notlar + JSON düzenleme). Yalnızca admin."""
+    if not _admin_ok():
+        abort(404)
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get('accounts'), list):
+        return jsonify({'ok': False, 'error': 'Geçersiz veri: {"accounts": [...]} bekleniyor'}), 400
+    tmp = FUNDING_PATH + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, FUNDING_PATH)
+    return jsonify({'ok': True})
 
 
 @app.route('/api/global-portfolio')
