@@ -184,6 +184,9 @@ GET  /api/konut         → Konut piyasası
 GET  /api/enflasyon     → TÜFE verileri
 GET  /api/makro         → Makro tahmin tablosu
 GET  /api/portfolio     → BIST portföyü (portfolio.json + override'lar uygulanmış)
+GET  /kredili           → Kredili İşlem Verisi sayfası (TSPB; BİST Endeksleri altında iframe, herkese açık).
+                          Veri: tspb_kredili.py → data/tspb_kredili.json (gitignore), daily_collect'te günlük;
+                          yalnızca TSPB yeni dosya yayınlayınca indirir. Elle: python tspb_kredili.py [--force]
 
 # PWA / Web Push
 GET  /api/push/public-key      → VAPID açık anahtarı
