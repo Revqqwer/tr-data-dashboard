@@ -86,7 +86,10 @@
   <div class="hero" id="hero"></div>
 
   <div class="card">
-    <h2>Kredi hacmi</h2>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+      <h2>Kredi hacmi</h2>
+      <button class="chip" id="xuBtn" title="BIST100 endeksinin dolar karşılığını sağ eksende göster">+ BIST100 (USD)</button>
+    </div>
     <div class="h2sub" id="volSub">Milyar TL, ay sonu · nominal (enflasyondan arındırılmamış)</div>
     <div class="chartbox"><canvas id="cVol"></canvas></div>
   </div>
@@ -233,12 +236,21 @@ function draw(r) {
   });
   const make = (id, cfg) => { charts[id]?.destroy(); charts[id] = new Chart(document.getElementById(id), cfg); };
 
-  make("cVol", {
-    type: "bar", plugins: [peakLabel],
-    data: { labels, datasets: [{ data: rows.map(x => volScale(V(x))), backgroundColor: s1,
-      borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 28, categoryPercentage: .8, barPercentage: .9 }] },
-    options: { ...base(v => nf(v, CUR === "USD" ? 1 : 0), it => "Kredi hacmi: " + volFmt(it.raw * 1e9)), layout: { padding: { top: 18 } } },
-  });
+  const volDs = [{ type: "bar", data: rows.map(x => volScale(V(x))), backgroundColor: s1, order: 2, yAxisID: "y",
+      borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 28, categoryPercentage: .8, barPercentage: .9 }];
+  const xuC = css("--s2");
+  if (SHOW_XU) volDs.push({ type: "line", data: rows.map(x => x.xu100_usd ?? null), yAxisID: "y1", order: 1,
+      borderColor: xuC, backgroundColor: xuC, borderWidth: 2, tension: .25, spanGaps: true,
+      pointRadius: rows.length > 40 ? 0 : 3, pointHoverRadius: 5, pointBackgroundColor: xuC, pointBorderColor: css("--surface"), pointBorderWidth: 2 });
+  const vb = base(v => nf(v, CUR === "USD" ? 1 : 0), it => it.datasetIndex === 1
+      ? "BIST100 (USD): " + nf(it.raw, 0) + " $" : "Kredi hacmi: " + volFmt(it.raw * 1e9));
+  if (SHOW_XU) {
+    vb.scales.y.title = { display: true, text: CUR === "USD" ? "Kredi (mr $)" : "Kredi (mr TL)", color: s1, font: { size: 11, weight: "600" } };
+    vb.scales.y1 = { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, border: { display: false },
+      ticks: { padding: 8, maxTicksLimit: 6, color: xuC, callback: v => nf(v, 0) + " $" },
+      title: { display: true, text: "BIST100 (USD)", color: xuC, font: { size: 11, weight: "600" } } };
+  }
+  make("cVol", { data: { labels, datasets: volDs }, plugins: [peakLabel], options: { ...vb, layout: { padding: { top: 18 } } } });
   const line = (id, vals, color, ttl, yfmt) => make(id, {
     type: "line",
     data: { labels, datasets: [{ data: vals, borderColor: color, backgroundColor: color, borderWidth: 2, tension: .25,
@@ -249,7 +261,11 @@ function draw(r) {
   line("cUsr", rows.map(x => x.users), css("--s2"), it => "Kredi kullanan: " + it.raw.toLocaleString("tr-TR") + " kişi", v => v.toLocaleString("tr-TR"));
   line("cPer", rows.map(x => perScale(P(x))), css("--s3"), it => "Kişi başı: " + perFmt(CUR === "USD" ? it.raw * 1e3 : it.raw * 1e6), v => nf(v, CUR === "USD" ? 0 : 1));
 }
-let RANGE = "2025";
+let RANGE = "2025", SHOW_XU = false;
+document.getElementById("xuBtn").onclick = e => {
+  SHOW_XU = !SHOW_XU; e.currentTarget.classList.toggle("on", SHOW_XU);
+  e.currentTarget.textContent = (SHOW_XU ? "− " : "+ ") + "BIST100 (USD)"; draw(RANGE);
+};
 function render() { hero(); table(); draw(RANGE); }
 document.querySelectorAll("#ranges .chip").forEach(b => b.onclick = () => {
   document.querySelectorAll("#ranges .chip").forEach(x => x.classList.toggle("on", x === b));

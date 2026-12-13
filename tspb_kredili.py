@@ -94,6 +94,19 @@ def _add_usd(rows, log=print):
         r['usdtry'] = rate
         r['volume_usd'] = r['volume'] / rate if r.get('volume') else None
         r['per_user_usd'] = r['per_user'] / rate if r.get('per_user') else None
+    # BIST100 ay sonu kapanışı (TradingView, 2020 sıfır atması düzeltilmiş) + USD karşılığı
+    xu = _fetch_tv_ws('XU100', 'BIST', n_bars=7000) or {}
+    xd = sorted(xu)
+    if not xd:
+        log('TSPB kredili: XU100 alınamadı')
+        return
+    for r in rows:
+        y, m = int(r['p'][:4]), int(r['p'][5:])
+        end = f"{y}-{m:02d}-{calendar.monthrange(y, m)[1]:02d}"
+        i = bisect.bisect_right(xd, end) - 1
+        if i >= 0 and r.get('usdtry'):
+            r['xu100'] = xu[xd[i]]
+            r['xu100_usd'] = xu[xd[i]] / r['usdtry']
 
 
 def load():
@@ -108,7 +121,7 @@ def update(force=False, log=print):
     cur, arc, spz = _links()
     old = load() or {}
     files = [u for u in (arc, cur, spz) if u]
-    if not force and old.get('source_files') == files and old.get('rows') and 'usdtry' in old['rows'][-1]:
+    if not force and old.get('source_files') == files and old.get('rows') and 'xu100_usd' in old['rows'][-1]:
         log('TSPB kredili: değişiklik yok')
         return False
     by_p = {}
