@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<script>
+(function(){try{var t=localStorage.getItem('theme');
+ if(t!=='dark'&&t!=='light'){t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
+ document.documentElement.setAttribute('data-theme',t);}catch(e){}
+ function ch(t){var cur=document.documentElement.getAttribute('data-theme')||'light';
+  if((t==='dark'||t==='light')&&t!==cur){try{localStorage.setItem('theme',t)}catch(e){}location.reload();}}
+ window.addEventListener('message',function(e){if(e&&e.data&&e.data.type==='set-theme')ch(e.data.theme);});
+ window.addEventListener('storage',function(e){if(e.key==='theme'&&e.newValue)ch(e.newValue);});
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kredili İşlem Verisi · Hisse Senedi Teminatlı Kredi</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  :root{
+    --bg:#f5f6f8; --surface:#ffffff; --surface2:#f0f2f6; --border:#e0e3e8;
+    --text:#1a1d23; --muted:#6b7280; --accent:#2563eb; --green:#16a34a; --red:#dc2626; --grid:#e8ebf0;
+    --s1:#257de0; --s2:#f47230; --s3:#00b894; --peak:#1a1d23;
+  }
+  :root[data-theme="dark"]{
+    --bg:#0f1420; --surface:#161d2e; --surface2:#101726; --border:#26314a;
+    --text:#e8edf7; --muted:#8b9ab8; --accent:#5aa9ff; --green:#22c55e; --red:#ef4444; --grid:#1e2940;
+    --s1:#338ced; --s2:#e76624; --s3:#00a888; --peak:#e8edf7;
+  }
+  body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 56px}
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  h1{font-size:20px;font-weight:800}
+  .sub{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.5}
+  .sub a{color:var(--accent)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:16px;min-width:0}
+  h2{font-size:12px;text-transform:uppercase;letter-spacing:1.1px;color:var(--muted);margin-bottom:4px;font-weight:700}
+  .h2sub{font-size:12px;color:var(--muted);margin-bottom:10px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .chip{background:none;border:1px solid var(--border);color:var(--muted);border-radius:999px;padding:6px 13px;font-size:12.5px;cursor:pointer}
+  .chip:hover{color:var(--text)} .chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+  .hero{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:13px 15px;min-width:0}
+  .stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .stat .val{font-size:24px;font-weight:800;margin-top:5px;font-variant-numeric:tabular-nums}
+  .stat .note{font-size:12px;color:var(--muted);margin-top:5px;line-height:1.45}
+  .neg{color:var(--red)} .pos{color:var(--green)}
+  .chartbox{position:relative;height:300px}
+  .chartbox.sm{height:220px}
+  .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:right;color:var(--muted);font-weight:600;padding:7px 8px;border-bottom:1px solid var(--border);font-size:11px;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:7px 8px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+  tbody tr:hover{background:var(--surface2)}
+  .tscroll{overflow-x:auto;max-height:420px;overflow-y:auto}
+  details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--accent);list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.55}
+  @media (max-width:860px){.hero{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:460px){.stat .val{font-size:20px}.chartbox{height:250px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Kredili İşlem Verisi — Hisse Senedi Teminatlı Kredi</h1>
+      <div class="sub">Aracı kurumların yatırımcılara kullandırdığı kredi (kaldıraçlı hisse alımı) ·
+        Kaynak: <a href="https://tspb.org.tr/veriler/" target="_blank" rel="noopener">TSPB</a> · son veri <b id="last"></b></div>
+    </div>
+    <div class="row">
+    <div class="row" id="curs" style="margin-right:6px">
+      <button class="chip on" data-c="TL">TL</button>
+      <button class="chip" data-c="USD">USD</button>
+    </div>
+    <div class="row" id="ranges">
+      <button class="chip on" data-r="2025">2025'ten beri</button>
+      <button class="chip" data-r="5y">Son 5 yıl</button>
+      <button class="chip" data-r="all">Tümü (2002–)</button>
+    </div>
+    </div>
+  </header>
+
+  <div class="hero" id="hero"></div>
+
+  <div class="card">
+    <h2>Kredi hacmi</h2>
+    <div class="h2sub" id="volSub">Milyar TL, ay sonu · nominal (enflasyondan arındırılmamış)</div>
+    <div class="chartbox"><canvas id="cVol"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2>Kredi hacminin BIST piyasa değerine oranı</h2>
+    <div class="h2sub">Kredi hacmi ÷ Borsa İstanbul'daki halka açık şirketlerin toplam piyasa değeri (%) · 2011'den itibaren · para biriminden bağımsız</div>
+    <div class="chartbox sm"><canvas id="cRat"></canvas></div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Kredi kullanan yatırımcı</h2>
+      <div class="h2sub">Kişi, ay sonu</div>
+      <div class="chartbox sm"><canvas id="cUsr"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Yatırımcı başına kredi</h2>
+      <div class="h2sub" id="perSub">Milyon TL</div>
+      <div class="chartbox sm"><canvas id="cPer"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <details>
+      <summary>▸ Tablo olarak göster</summary>
+      <div class="tscroll" style="margin-top:10px">
+        <table>
+          <thead><tr><th>Dönem</th><th id="thVol">Kredi hacmi (mr TL)</th><th>Önceki döneme göre</th><th>Kredi kullanan</th><th>Kredi sözleşmeli</th><th id="thPer">Kişi başı (mn TL)</th><th>Piyasa değeri (tn TL)</th><th>Kredi / PD</th><th>USD/TRY</th><th>Aracı kurum</th></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </details>
+    <div class="hint">2025'ten itibaren aylık; 2002–2024 TSPB arşivi çeyreklik (Mart/Haziran/Eylül/Aralık sonu) yayınlanıyor.
+      "Kredi sözleşmeli" kredili işlem sözleşmesi olan, "kredi kullanan" o tarihte fiilen kredi bakiyesi bulunan yatırımcı sayısıdır.
+      Piyasa değeri TSPB "Sermaye Piyasası Özet Verileri"ndeki halka açık şirketlerin toplam piyasa değeridir (ay sonu).
+      Tutarlar nominal TL'dir; USD görünümünde her dönem o ayın son iş günündeki USD/TRY kuruyla (TradingView FX_IDC) çevrilir. Yatırım tavsiyesi değildir.</div>
+  </div>
+</div>
+
+<script>
+const D = {{ data|tojson }};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const AY = ["Ocak","Şubat","Mart","Nisan","Mayıs","Haziran","Temmuz","Ağustos","Eylül","Ekim","Kasım","Aralık"];
+const AYK = ["Oca","Şub","Mar","Nis","May","Haz","Tem","Ağu","Eyl","Eki","Kas","Ara"];
+const per = p => AY[+p.slice(5) - 1] + " " + p.slice(0, 4);
+const perS = p => AYK[+p.slice(5) - 1] + " " + p.slice(2, 4);
+const nf = (v, d = 1) => v.toLocaleString("tr-TR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const pct = v => (v >= 0 ? "+%" : "−%") + nf(Math.abs(v), 1);
+const R = D.rows;
+let CUR = "TL";
+const V = r => CUR === "USD" ? r.volume_usd : r.volume;          // kredi hacmi
+const P = r => CUR === "USD" ? r.per_user_usd : r.per_user;      // kişi başı
+const volFmt = v => CUR === "USD" ? nf(v / 1e9, 2) + " mr $" : nf(v / 1e9) + " mr TL";
+const perFmt = v => CUR === "USD" ? nf(v / 1e3, 1) + " bin $" : nf(v / 1e6, 2) + " mn TL";
+const volScale = v => v / 1e9;
+const perScale = v => CUR === "USD" ? v / 1e3 : v / 1e6;
+const last = R[R.length - 1];
+document.getElementById("last").textContent = per(last.p);
+
+// Özet kutuları: son değer + zirveden değişim (zirve: son 24 dönemin en yükseği)
+function hero() {
+  const recent = R.slice(-24);
+  const pv = recent.reduce((a, r) => (V(r) > V(a) ? r : a));
+  const pu = recent.reduce((a, r) => (r.users > a.users ? r : a));
+  const pr = R.filter(r => r.ratio != null).reduce((a, r) => (r.ratio > a.ratio ? r : a), { ratio: -1 });
+  const prev = R[R.length - 2];
+  const box = (lbl, val, note) => `<div class="stat"><div class="lbl">${lbl}</div><div class="val">${val}</div><div class="note">${note}</div></div>`;
+  const ch = (a, b) => (a / b - 1) * 100;
+  const cls = v => v < 0 ? "neg" : "pos";
+  document.getElementById("hero").innerHTML =
+    box("Kredi hacmi" + (CUR === "USD" ? " (USD)" : ""), volFmt(V(last)),
+      `<span class="${cls(ch(V(last), V(pv)))}">${pct(ch(V(last), V(pv)))}</span> zirveye göre (${per(pv.p)}: ${volFmt(V(pv))})<br>
+       <span class="${cls(ch(V(last), V(prev)))}">${pct(ch(V(last), V(prev)))}</span> önceki aya göre`) +
+    box("Kredi kullanan yatırımcı", last.users.toLocaleString("tr-TR"),
+      `<span class="${cls(ch(last.users, pu.users))}">${pct(ch(last.users, pu.users))}</span> zirveye göre (${per(pu.p)}: ${pu.users.toLocaleString("tr-TR")})<br>
+       <span class="${cls(ch(last.users, prev.users))}">${pct(ch(last.users, prev.users))}</span> önceki aya göre<br>
+       ${last.agreements.toLocaleString("tr-TR")} kredi sözleşmeli (%${nf(last.users / last.agreements * 100, 1)} kullanıyor)`) +
+    box("Yatırımcı başına kredi", perFmt(P(last)),
+      `${per(prev.p)}: ${perFmt(P(prev))}` + (CUR === "USD" ? `<br>kur ${nf(last.usdtry, 2)}` : "")) +
+    (last.ratio != null ? box("BIST piyasa değerine oranı", "%" + nf(last.ratio, 2),
+      `zirve %${nf(pr.ratio, 2)} (${per(pr.p)})<br>piyasa değeri ${nf(last.mcap / 1e12, 2)} tn TL`) : "");
+}
+
+// Tablo
+function table() {
+  document.getElementById("thVol").textContent = CUR === "USD" ? "Kredi hacmi (mr $)" : "Kredi hacmi (mr TL)";
+  document.getElementById("thPer").textContent = CUR === "USD" ? "Kişi başı (bin $)" : "Kişi başı (mn TL)";
+  document.getElementById("tbody").innerHTML = R.slice().reverse().map((r, i, a) => {
+    const pr = a[i + 1];
+    const c = pr && V(pr) ? (V(r) / V(pr) - 1) * 100 : null;
+    return `<tr><td>${per(r.p)}</td><td>${nf(volScale(V(r)), CUR === "USD" ? 2 : 1)}</td>
+      <td class="${c == null ? "" : c < 0 ? "neg" : "pos"}">${c == null ? "—" : pct(c)}</td>
+      <td>${(r.users ?? 0).toLocaleString("tr-TR")}</td><td>${(r.agreements ?? 0).toLocaleString("tr-TR")}</td>
+      <td>${nf(perScale(P(r)), CUR === "USD" ? 1 : 2)}</td><td>${r.mcap ? nf(r.mcap / 1e12, 2) : "—"}</td><td>${r.ratio != null ? "%" + nf(r.ratio, 2) : "—"}</td><td>${r.usdtry ? nf(r.usdtry, 2) : "—"}</td><td>${r.firms ?? "—"}</td></tr>`;
+  }).join("");
+}
+
+// Grafikler
+Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
+Chart.defaults.color = css("--muted");
+const grid = { color: css("--grid"), drawTicks: false };
+const tip = {
+  backgroundColor: css("--surface"), titleColor: css("--text"), bodyColor: css("--text"),
+  borderColor: css("--border"), borderWidth: 1, padding: 10, displayColors: false,
+};
+const charts = {};
+function sliceFor(r) {
+  if (r === "2025") return R.filter(x => x.p >= "2025-01");
+  // Uzun dönemde 2025 öncesi çeyreklik olduğu için hepsini çeyrek sonlarına indir (eksen eşit aralıklı kalsın) + son ay
+  const q = x => ["03", "06", "09", "12"].includes(x.p.slice(5)) || x === last;
+  if (r === "5y") { const y = +last.p.slice(0, 4) - 5; return R.filter(x => x.p >= `${y}-${last.p.slice(5)}` && q(x)); }
+  return R.filter(q);
+}
+function draw(r) {
+  const rows = sliceFor(r);
+  document.getElementById("volSub").textContent = (CUR === "USD" ? "Milyar USD (ay sonu kuruyla), " : "Milyar TL, ") + (r === "2025" ? "ay sonu" : "çeyrek sonu (son nokta: son ay)") + (CUR === "USD" ? "" : " · nominal (enflasyondan arındırılmamış)");
+  document.getElementById("perSub").textContent = CUR === "USD" ? "Bin USD" : "Milyon TL";
+  const labels = rows.map(x => x.p);
+  const peakI = rows.reduce((bi, x, i) => (V(x) > V(rows[bi]) ? i : bi), 0);
+  const s1 = css("--s1");
+  const peakLabel = {
+    id: "peakLabel",
+    afterDatasetsDraw(c) {
+      if (c.canvas.id !== "cVol") return;
+      const m = c.getDatasetMeta(0).data[peakI]; if (!m) return;
+      const ctx = c.ctx; ctx.save();
+      ctx.fillStyle = css("--text"); ctx.font = "700 12px 'Segoe UI',sans-serif";
+      const txt = "Zirve " + volFmt(V(rows[peakI])) + (RANGE === "2025" ? "" : " (" + perS(rows[peakI].p) + ")");
+      const w = ctx.measureText(txt).width, ca = c.chartArea;
+      ctx.textAlign = m.x + w / 2 > ca.right ? "right" : m.x - w / 2 < ca.left ? "left" : "center";
+      ctx.fillText(txt, ctx.textAlign === "right" ? Math.min(m.x + 6, ca.right) : m.x, m.y - 8); ctx.restore();
+    },
+  };
+  const xTicks = { maxRotation: 0, autoSkip: true, maxTicksLimit: r === "2025" ? 12 : 10, callback: (v, i) => perS(labels[i]) };
+  const base = (yfmt, ttl) => ({
+    responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: { mode: "index", intersect: false },
+    plugins: { legend: { display: false }, tooltip: { ...tip, callbacks: { title: it => per(labels[it[0].dataIndex]), label: ttl } } },
+    scales: {
+      x: { grid: { display: false }, ticks: xTicks },
+      y: { grid, border: { display: false }, ticks: { padding: 8, callback: yfmt, maxTicksLimit: 6 }, beginAtZero: true },
+    },
+  });
+  const make = (id, cfg) => { charts[id]?.destroy(); charts[id] = new Chart(document.getElementById(id), cfg); };
+
+  make("cVol", {
+    type: "bar", plugins: [peakLabel],
+    data: { labels, datasets: [{ data: rows.map(x => volScale(V(x))), backgroundColor: s1,
+      borderRadius: { topLeft: 4, topRight: 4 }, borderSkipped: "bottom", maxBarThickness: 28, categoryPercentage: .8, barPercentage: .9 }] },
+    options: { ...base(v => nf(v, CUR === "USD" ? 1 : 0), it => "Kredi hacmi: " + volFmt(it.raw * 1e9)), layout: { padding: { top: 18 } } },
+  });
+  const line = (id, vals, color, ttl, yfmt) => make(id, {
+    type: "line",
+    data: { labels, datasets: [{ data: vals, borderColor: color, backgroundColor: color, borderWidth: 2, tension: .25,
+      pointRadius: rows.length > 40 ? 0 : 3, pointHoverRadius: 5, pointBackgroundColor: color, pointBorderColor: css("--surface"), pointBorderWidth: 2 }] },
+    options: { ...base(yfmt, ttl), scales: { ...base(yfmt, ttl).scales, y: { ...base(yfmt, ttl).scales.y, beginAtZero: false } } },
+  });
+  line("cRat", rows.map(x => x.ratio ?? null), css("--s1"), it => "Kredi / piyasa değeri: %" + nf(it.raw, 2), v => "%" + nf(v, 2));
+  line("cUsr", rows.map(x => x.users), css("--s2"), it => "Kredi kullanan: " + it.raw.toLocaleString("tr-TR") + " kişi", v => v.toLocaleString("tr-TR"));
+  line("cPer", rows.map(x => perScale(P(x))), css("--s3"), it => "Kişi başı: " + perFmt(CUR === "USD" ? it.raw * 1e3 : it.raw * 1e6), v => nf(v, CUR === "USD" ? 0 : 1));
+}
+let RANGE = "2025";
+function render() { hero(); table(); draw(RANGE); }
+document.querySelectorAll("#ranges .chip").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#ranges .chip").forEach(x => x.classList.toggle("on", x === b));
+  RANGE = b.dataset.r; draw(RANGE);
+});
+document.querySelectorAll("#curs .chip").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#curs .chip").forEach(x => x.classList.toggle("on", x === b));
+  CUR = b.dataset.c; render();
+});
+render();
+</script>
+</body>
+</html>

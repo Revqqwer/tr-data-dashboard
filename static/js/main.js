@@ -212,7 +212,7 @@ function switchPage(page) {
   document.querySelectorAll('.page-content').forEach(el => el.classList.add('hidden'));
 
   // GridStack — iframe sayfalarını atla, henüz yoksa init et
-  const _iframePages = ['tefas','kripto','bist','bofa','fon-icerik','bist-endeks-getiri','bist-endeks-karisim','global','market-briefs','usa-endeks','global-portfoy','funding'];
+  const _iframePages = ['tefas','kripto','bist','bofa','fon-icerik','bist-endeks-getiri','bist-endeks-karisim','kredili-islem','global','market-briefs','usa-endeks','global-portfoy','funding'];
   if (!grids[page] && !_iframePages.includes(page)) {
     grids[page] = GridStack.init({
       column: window.innerWidth <= 768 ? 1 : 12,
@@ -288,6 +288,8 @@ function switchPage(page) {
     document.getElementById('page-bist-endeks-getiri').classList.remove('hidden');
   } else if (page === 'bist-endeks-karisim') {
     document.getElementById('page-bist-endeks-karisim').classList.remove('hidden');
+  } else if (page === 'kredili-islem') {
+    document.getElementById('page-kredili-islem').classList.remove('hidden');
   } else if (page === 'global') {
     document.getElementById('page-global').classList.remove('hidden');
   } else if (page === 'global-portfoy') {

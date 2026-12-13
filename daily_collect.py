@@ -56,6 +56,13 @@ try:
 except Exception as e:
     log.exception("TCMB AB hatası: %s", e)
 
+# ── TSPB kredili işlem verisi (yalnızca TSPB yeni dosya yayınladıysa indirir) ──
+try:
+    import tspb_kredili
+    tspb_kredili.update(log=log.info)
+except Exception as e:
+    log.exception("TSPB kredili hatası: %s", e)
+
 # ── İstatistikler: fonların 2026 getiri ayrıştırması (fund_attrib) ──
 try:
     import fund_attrib

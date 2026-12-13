@@ -1203,6 +1203,13 @@ def admin_bofa_data(secret):
     return jsonify(_bofa_data_payload())
 
 
+# ── Kredili İşlem Verisi (TSPB hisse senedi teminatlı kredi) — herkese açık; veri günlük daily_collect'te güncellenir ──
+@app.route('/kredili')
+def kredili_page():
+    import tspb_kredili
+    return render_template('kredili.html', data=tspb_kredili.load() or {'rows': []})
+
+
 # ── Üye sayfası: BOFA Takip (giriş gerekli — _require_login public olmayan yolları korur) ──
 @app.route('/bofa')
 def bofa_page():

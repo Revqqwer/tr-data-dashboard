@@ -122,6 +122,10 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V10M9.5 21V10M14.5 21V10M19 21V10"/><path d="M12 3 3 8h18z"/></svg>
               BOFA Takip
             </a>
+            <a href="#" class="nav-item" data-page="kredili-islem">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
+              Kredili İşlem Verisi
+            </a>
           </div>
         </div>
         <div class="nav-section">
@@ -1699,6 +1703,24 @@
     <iframe
       src="/bist/karsilastirma"
       id="bist-endeks-karisim-iframe"
+      style="width:100%;height:calc(100vh - 56px);border:none;display:block;"
+      loading="lazy"
+    ></iframe>
+  </div>
+
+  <!-- ── BİST ENDEKSLERİ: Kredili İşlem Verisi (TSPB) TOPBAR ── -->
+  <header class="topbar hidden" id="topbar-kredili-islem">
+    <div class="topbar-title">
+      <h1>Kredili İşlem Verisi</h1>
+      <span class="topbar-sub">Hisse Senedi Teminatlı Kredi · Kredi Hacmi · Yatırımcı Sayısı · BIST Piyasa Değerine Oranı · Kaynak: TSPB</span>
+    </div>
+  </header>
+
+  <!-- ── BİST ENDEKSLERİ: Kredili İşlem Verisi iframe ── -->
+  <div class="page-content hidden" id="page-kredili-islem" style="padding:0;overflow:hidden;">
+    <iframe
+      src="/kredili"
+      id="kredili-islem-iframe"
       style="width:100%;height:calc(100vh - 56px);border:none;display:block;"
       loading="lazy"
     ></iframe>

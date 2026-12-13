@@ -41,4 +41,6 @@ data/izleyici_uploads/
 
 # Funding hesapları (kişisel veri; repo PUBLIC)
 data/funding.json
+data/tspb_kredili.json
+data/tspb_kredili.json.tmp
 data/funding.json.tmp
