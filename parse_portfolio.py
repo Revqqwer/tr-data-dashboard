@@ -39,7 +39,7 @@ MANUAL_MMF_PRICES = {
 # Ekstre sonundaki gerçek nakit (kullanıcı beyanı). Teorik nakit (işlem tutarları) komisyon,
 # stopaj, saklama vb. küçük kalemleri içermediği için zamanla kayar; None değilse tüm seri
 # sabit bir farkla kaydırılıp son gün bu değere oturtulur.
-FINAL_CASH = 25549.52  # 2026-12-09: 242,16 + VAKBN/YKBNK/ENJSA satışı 23.307,36 (09/12 kapanış, komisyonsuz)
+FINAL_CASH = 23549.52  # 2026-12-09: 242,16 + VAKBN/YKBNK/ENJSA satışı 23.307,36 (09/12 kapanış, komisyonsuz)
 
 # Pusula hesabı Ekim 2026'da kapandı (NSP/MPK satılıp EFT ile, hisseler virmanla başka kuruma
 # taşındı); sonraki işlemler ekstrede yok, kullanıcının bildirdiği şekilde buradan eklenir.
