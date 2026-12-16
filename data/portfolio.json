@@ -3,7 +3,7 @@
   "account_name": "AHMET EMİN TAHTACI",
   "broker": "PUSULA Yatırım",
   "summary": {
-    "total_realized_pnl": 23140.39,
+    "total_realized_pnl": 20583.67,
     "total_dividends": 472.31,
     "total_commission": 5372.19
   },
@@ -1555,6 +1555,39 @@
       "price": 6.9,
       "type": "alis",
       "amount": 9453.0,
+      "is_rights": false,
+      "is_manual": true
+    },
+    {
+      "date": "2026-12-09",
+      "settle_date": "2026-12-09",
+      "ticker": "VAKBN",
+      "qty": 159,
+      "price": 28.64,
+      "type": "satis",
+      "amount": 4553.76,
+      "is_rights": false,
+      "is_manual": true
+    },
+    {
+      "date": "2026-12-09",
+      "settle_date": "2026-12-09",
+      "ticker": "YKBNK",
+      "qty": 300,
+      "price": 31.6,
+      "type": "satis",
+      "amount": 9480.0,
+      "is_rights": false,
+      "is_manual": true
+    },
+    {
+      "date": "2026-12-09",
+      "settle_date": "2026-12-09",
+      "ticker": "ENJSA",
+      "qty": 92,
+      "price": 100.8,
+      "type": "satis",
+      "amount": 9273.6,
       "is_rights": false,
       "is_manual": true
     }
@@ -3441,10 +3474,184 @@
       "units": 43578.0,
       "price": 1.990084,
       "value": 86723.88
+    },
+    {
+      "date": "2026-11-06",
+      "units": 43578.0,
+      "price": 1.992041,
+      "value": 86809.16
+    },
+    {
+      "date": "2026-11-09",
+      "units": 43578.0,
+      "price": 1.997933,
+      "value": 87065.92
+    },
+    {
+      "date": "2026-11-10",
+      "units": 43578.0,
+      "price": 1.999899,
+      "value": 87151.6
+    },
+    {
+      "date": "2026-11-11",
+      "units": 43578.0,
+      "price": 2.001868,
+      "value": 87237.4
+    },
+    {
+      "date": "2026-11-12",
+      "units": 43578.0,
+      "price": 2.003836,
+      "value": 87323.17
+    },
+    {
+      "date": "2026-11-13",
+      "units": 43578.0,
+      "price": 2.005801,
+      "value": 87408.8
+    },
+    {
+      "date": "2026-11-16",
+      "units": 43578.0,
+      "price": 2.011707,
+      "value": 87666.17
+    },
+    {
+      "date": "2026-11-17",
+      "units": 43578.0,
+      "price": 2.013681,
+      "value": 87752.19
+    },
+    {
+      "date": "2026-11-18",
+      "units": 43578.0,
+      "price": 2.015656,
+      "value": 87838.26
+    },
+    {
+      "date": "2026-11-19",
+      "units": 43578.0,
+      "price": 2.017634,
+      "value": 87924.45
+    },
+    {
+      "date": "2026-11-20",
+      "units": 43578.0,
+      "price": 2.019609,
+      "value": 88010.52
+    },
+    {
+      "date": "2026-11-23",
+      "units": 43578.0,
+      "price": 2.025548,
+      "value": 88269.33
+    },
+    {
+      "date": "2026-11-24",
+      "units": 43578.0,
+      "price": 2.027539,
+      "value": 88356.09
+    },
+    {
+      "date": "2026-11-25",
+      "units": 43578.0,
+      "price": 2.029535,
+      "value": 88443.08
+    },
+    {
+      "date": "2026-11-26",
+      "units": 43578.0,
+      "price": 2.031546,
+      "value": 88530.71
+    },
+    {
+      "date": "2026-11-27",
+      "units": 43578.0,
+      "price": 2.033588,
+      "value": 88619.7
+    },
+    {
+      "date": "2026-11-30",
+      "units": 43578.0,
+      "price": 2.039867,
+      "value": 88893.32
+    },
+    {
+      "date": "2026-12-01",
+      "units": 43578.0,
+      "price": 2.041971,
+      "value": 88985.01
+    },
+    {
+      "date": "2026-12-02",
+      "units": 43578.0,
+      "price": 2.044075,
+      "value": 89076.7
+    },
+    {
+      "date": "2026-12-03",
+      "units": 43578.0,
+      "price": 2.046183,
+      "value": 89168.56
+    },
+    {
+      "date": "2026-12-04",
+      "units": 43578.0,
+      "price": 2.048292,
+      "value": 89260.47
+    },
+    {
+      "date": "2026-12-07",
+      "units": 43578.0,
+      "price": 2.054671,
+      "value": 89538.45
+    },
+    {
+      "date": "2026-12-08",
+      "units": 43578.0,
+      "price": 2.056806,
+      "value": 89631.49
+    },
+    {
+      "date": "2026-12-09",
+      "units": 43578.0,
+      "price": 2.058943,
+      "value": 89724.62
+    },
+    {
+      "date": "2026-12-10",
+      "units": 43578.0,
+      "price": 2.061084,
+      "value": 89817.92
+    },
+    {
+      "date": "2026-12-11",
+      "units": 43578.0,
+      "price": 2.063229,
+      "value": 89911.39
+    },
+    {
+      "date": "2026-12-14",
+      "units": 43578.0,
+      "price": 2.06976,
+      "value": 90196.0
+    },
+    {
+      "date": "2026-12-15",
+      "units": 43578.0,
+      "price": 2.072018,
+      "value": 90294.4
+    },
+    {
+      "date": "2026-12-16",
+      "units": 43578.0,
+      "price": 2.073016,
+      "value": 90337.89
     }
   ],
   "nsp_current_units": 43578.0,
-  "nsp_current_value": 86723.88,
+  "nsp_current_value": 90337.89,
   "gop_trades": [
     {
       "date": "2026-07-30",
@@ -3879,1719 +4086,1922 @@
       "date": "2025-11-14",
       "stock_value": 19158.08,
       "nsp_value": 79999.71,
-      "cash_value": -2899.69,
-      "total_value": 96258.1
+      "cash_value": -899.69,
+      "total_value": 98258.1
     },
     {
       "date": "2025-11-17",
       "stock_value": 19927.29,
       "nsp_value": 80271.61,
-      "cash_value": -2899.69,
-      "total_value": 97299.21
+      "cash_value": -899.69,
+      "total_value": 99299.21
     },
     {
       "date": "2025-11-18",
       "stock_value": 19874.46,
       "nsp_value": 80351.87,
-      "cash_value": -2899.69,
-      "total_value": 97326.64
+      "cash_value": -899.69,
+      "total_value": 99326.64
     },
     {
       "date": "2025-11-19",
       "stock_value": 19902.54,
       "nsp_value": 80435.85,
-      "cash_value": -2899.69,
-      "total_value": 97438.7
+      "cash_value": -899.69,
+      "total_value": 99438.7
     },
     {
       "date": "2025-11-20",
       "stock_value": 19855.69,
       "nsp_value": 60485.32,
-      "cash_value": 17134.99,
-      "total_value": 97476.0
+      "cash_value": 19134.99,
+      "total_value": 99476.0
     },
     {
       "date": "2025-11-21",
       "stock_value": 29654.15,
       "nsp_value": 60548.14,
-      "cash_value": 7136.57,
-      "total_value": 97338.86
+      "cash_value": 9136.57,
+      "total_value": 99338.86
     },
     {
       "date": "2025-11-24",
       "stock_value": 29968.26,
       "nsp_value": 60738.48,
-      "cash_value": 7136.57,
-      "total_value": 97843.31
+      "cash_value": 9136.57,
+      "total_value": 99843.31
     },
     {
       "date": "2025-11-25",
       "stock_value": 31081.4,
       "nsp_value": 60798.42,
-      "cash_value": 7136.57,
-      "total_value": 99016.39
+      "cash_value": 9136.57,
+      "total_value": 101016.39
     },
     {
       "date": "2025-11-26",
       "stock_value": 41107.99,
       "nsp_value": 60861.89,
-      "cash_value": -3055.23,
-      "total_value": 98914.65
+      "cash_value": -1055.23,
+      "total_value": 100914.65
     },
     {
       "date": "2025-11-27",
       "stock_value": 41760.19,
       "nsp_value": 60925.54,
-      "cash_value": -3055.23,
-      "total_value": 99630.5
+      "cash_value": -1055.23,
+      "total_value": 101630.5
     },
     {
       "date": "2025-11-28",
       "stock_value": 42252.92,
       "nsp_value": 60985.44,
-      "cash_value": -3055.23,
-      "total_value": 100183.13
+      "cash_value": -1055.23,
+      "total_value": 102183.13
     },
     {
       "date": "2025-12-01",
       "stock_value": 44508.77,
       "nsp_value": 61166.05,
-      "cash_value": -3055.23,
-      "total_value": 102619.59
+      "cash_value": -1055.23,
+      "total_value": 104619.59
     },
     {
       "date": "2025-12-02",
       "stock_value": 30097.43,
       "nsp_value": 61231.44,
-      "cash_value": 12032.77,
-      "total_value": 103361.64
+      "cash_value": 14032.77,
+      "total_value": 105361.64
     },
     {
       "date": "2025-12-03",
       "stock_value": 30349.91,
       "nsp_value": 61296.44,
-      "cash_value": 11890.77,
-      "total_value": 103537.12
+      "cash_value": 13890.77,
+      "total_value": 105537.12
     },
     {
       "date": "2025-12-04",
       "stock_value": 28128.15,
       "nsp_value": 61360.61,
-      "cash_value": 14147.75,
-      "total_value": 103636.51
+      "cash_value": 16147.75,
+      "total_value": 105636.51
     },
     {
       "date": "2025-12-05",
       "stock_value": 28291.49,
       "nsp_value": 72424.48,
-      "cash_value": 3148.27,
-      "total_value": 103864.24
+      "cash_value": 5148.27,
+      "total_value": 105864.24
     },
     {
       "date": "2025-12-08",
       "stock_value": 28491.48,
       "nsp_value": 72651.57,
-      "cash_value": 3148.27,
-      "total_value": 104291.32
+      "cash_value": 5148.27,
+      "total_value": 106291.32
     },
     {
       "date": "2025-12-09",
       "stock_value": 33907.99,
       "nsp_value": 72728.11,
-      "cash_value": -2757.33,
-      "total_value": 103878.77
+      "cash_value": -757.33,
+      "total_value": 105878.77
     },
     {
       "date": "2025-12-10",
       "stock_value": 33417.25,
       "nsp_value": 72803.42,
-      "cash_value": -2757.33,
-      "total_value": 103463.35
+      "cash_value": -757.33,
+      "total_value": 105463.35
     },
     {
       "date": "2025-12-11",
       "stock_value": 33390.35,
       "nsp_value": 72879.9,
-      "cash_value": -2757.33,
-      "total_value": 103512.93
+      "cash_value": -757.33,
+      "total_value": 105512.93
     },
     {
       "date": "2025-12-12",
       "stock_value": 34355.02,
       "nsp_value": 72956.08,
-      "cash_value": -2757.33,
-      "total_value": 104553.78
+      "cash_value": -757.33,
+      "total_value": 106553.78
     },
     {
       "date": "2025-12-15",
       "stock_value": 23393.89,
       "nsp_value": 73180.4,
-      "cash_value": 8888.57,
-      "total_value": 105462.86
+      "cash_value": 10888.57,
+      "total_value": 107462.86
     },
     {
       "date": "2025-12-16",
       "stock_value": 34994.96,
       "nsp_value": 73254.78,
-      "cash_value": -3143.13,
-      "total_value": 105106.61
+      "cash_value": -1143.13,
+      "total_value": 107106.61
     },
     {
       "date": "2025-12-17",
       "stock_value": 35273.11,
       "nsp_value": 73329.15,
-      "cash_value": -3143.13,
-      "total_value": 105459.13
+      "cash_value": -1143.13,
+      "total_value": 107459.13
     },
     {
       "date": "2025-12-18",
       "stock_value": 35171.53,
       "nsp_value": 73404.3,
-      "cash_value": -3143.13,
-      "total_value": 105432.7
+      "cash_value": -1143.13,
+      "total_value": 107432.7
     },
     {
       "date": "2025-12-19",
       "stock_value": 34961.49,
       "nsp_value": 73479.09,
-      "cash_value": -3143.13,
-      "total_value": 105297.45
+      "cash_value": -1143.13,
+      "total_value": 107297.45
     },
     {
       "date": "2025-12-22",
       "stock_value": 34688.33,
       "nsp_value": 73703.82,
-      "cash_value": -3143.13,
-      "total_value": 105249.02
+      "cash_value": -1143.13,
+      "total_value": 107249.02
     },
     {
       "date": "2025-12-23",
       "stock_value": 34133.35,
       "nsp_value": 71779.63,
-      "cash_value": -1143.63,
-      "total_value": 104769.35
+      "cash_value": 856.37,
+      "total_value": 106769.35
     },
     {
       "date": "2025-12-24",
       "stock_value": 36049.68,
       "nsp_value": 71851.64,
-      "cash_value": -3110.86,
-      "total_value": 104790.46
+      "cash_value": -1110.86,
+      "total_value": 106790.46
     },
     {
       "date": "2025-12-25",
       "stock_value": 36159.11,
       "nsp_value": 71924.1,
-      "cash_value": -3110.86,
-      "total_value": 104972.35
+      "cash_value": -1110.86,
+      "total_value": 106972.35
     },
     {
       "date": "2025-12-26",
       "stock_value": 36176.67,
       "nsp_value": 71996.36,
-      "cash_value": -3110.86,
-      "total_value": 105062.17
+      "cash_value": -1110.86,
+      "total_value": 107062.17
     },
     {
       "date": "2025-12-29",
       "stock_value": 35512.13,
       "nsp_value": 72213.65,
-      "cash_value": -3110.86,
-      "total_value": 104614.92
+      "cash_value": -1110.86,
+      "total_value": 106614.92
     },
     {
       "date": "2025-12-30",
       "stock_value": 35803.52,
       "nsp_value": 72286.56,
-      "cash_value": -3110.86,
-      "total_value": 104979.22
+      "cash_value": -1110.86,
+      "total_value": 106979.22
     },
     {
       "date": "2025-12-31",
       "stock_value": 35733.69,
       "nsp_value": 72359.93,
-      "cash_value": -3110.86,
-      "total_value": 104982.76
+      "cash_value": -1110.86,
+      "total_value": 106982.76
     },
     {
       "date": "2026-01-02",
       "stock_value": 36929.96,
       "nsp_value": 72508.35,
-      "cash_value": -3110.86,
-      "total_value": 106327.45
+      "cash_value": -1110.86,
+      "total_value": 108327.45
     },
     {
       "date": "2026-01-05",
       "stock_value": 32140.43,
       "nsp_value": 72731.15,
-      "cash_value": 2490.89,
-      "total_value": 107362.47
+      "cash_value": 4490.89,
+      "total_value": 109362.47
     },
     {
       "date": "2026-01-06",
       "stock_value": 38502.4,
       "nsp_value": 72804.36,
-      "cash_value": -3114.31,
-      "total_value": 108192.45
+      "cash_value": -1114.31,
+      "total_value": 110192.45
     },
     {
       "date": "2026-01-07",
       "stock_value": 38230.23,
       "nsp_value": 72877.77,
-      "cash_value": -3114.31,
-      "total_value": 107993.69
+      "cash_value": -1114.31,
+      "total_value": 109993.69
     },
     {
       "date": "2026-01-08",
       "stock_value": 38290.49,
       "nsp_value": 72951.08,
-      "cash_value": -3114.31,
-      "total_value": 108127.26
+      "cash_value": -1114.31,
+      "total_value": 110127.26
     },
     {
       "date": "2026-01-09",
       "stock_value": 38263.26,
       "nsp_value": 73024.95,
-      "cash_value": -3114.31,
-      "total_value": 108173.9
+      "cash_value": -1114.31,
+      "total_value": 110173.9
     },
     {
       "date": "2026-01-12",
       "stock_value": 38253.09,
       "nsp_value": 73246.39,
-      "cash_value": -3114.31,
-      "total_value": 108385.17
+      "cash_value": -1114.31,
+      "total_value": 110385.17
     },
     {
       "date": "2026-01-13",
       "stock_value": 38259.54,
       "nsp_value": 73319.85,
-      "cash_value": -3114.31,
-      "total_value": 108465.08
+      "cash_value": -1114.31,
+      "total_value": 110465.08
     },
     {
       "date": "2026-01-14",
       "stock_value": 38519.01,
       "nsp_value": 73393.66,
-      "cash_value": -3114.31,
-      "total_value": 108798.36
+      "cash_value": -1114.31,
+      "total_value": 110798.36
     },
     {
       "date": "2026-01-15",
       "stock_value": 38612.2,
       "nsp_value": 63411.17,
-      "cash_value": 6942.1,
-      "total_value": 108965.47
+      "cash_value": 8942.1,
+      "total_value": 110965.47
     },
     {
       "date": "2026-01-16",
       "stock_value": 44178.55,
       "nsp_value": 63470.08,
-      "cash_value": 1944.1,
-      "total_value": 109592.73
+      "cash_value": 3944.1,
+      "total_value": 111592.73
     },
     {
       "date": "2026-01-19",
       "stock_value": 38978.37,
       "nsp_value": 63661.08,
-      "cash_value": 7714.38,
-      "total_value": 110353.83
+      "cash_value": 9714.38,
+      "total_value": 112353.83
     },
     {
       "date": "2026-01-20",
       "stock_value": 38613.08,
       "nsp_value": 63726.65,
-      "cash_value": 7714.38,
-      "total_value": 110054.11
+      "cash_value": 9714.38,
+      "total_value": 112054.11
     },
     {
       "date": "2026-01-21",
       "stock_value": 39008.39,
       "nsp_value": 74490.27,
-      "cash_value": -2985.53,
-      "total_value": 110513.14
+      "cash_value": -985.53,
+      "total_value": 112513.14
     },
     {
       "date": "2026-01-22",
       "stock_value": 39147.57,
       "nsp_value": 74564.97,
-      "cash_value": -3063.36,
-      "total_value": 110649.19
+      "cash_value": -1063.36,
+      "total_value": 112649.19
     },
     {
       "date": "2026-01-23",
       "stock_value": 39498.83,
       "nsp_value": 74639.11,
-      "cash_value": -3063.36,
-      "total_value": 111074.58
+      "cash_value": -1063.36,
+      "total_value": 113074.58
     },
     {
       "date": "2026-01-26",
       "stock_value": 40328.35,
       "nsp_value": 74861.19,
-      "cash_value": -3063.36,
-      "total_value": 112126.18
+      "cash_value": -1063.36,
+      "total_value": 114126.18
     },
     {
       "date": "2026-01-27",
       "stock_value": 40446.7,
       "nsp_value": 74934.83,
-      "cash_value": -3636.32,
-      "total_value": 111745.21
+      "cash_value": -1636.32,
+      "total_value": 113745.21
     },
     {
       "date": "2026-01-28",
       "stock_value": 40844.69,
       "nsp_value": 72630.85,
-      "cash_value": -1256.83,
-      "total_value": 112218.71
+      "cash_value": 743.17,
+      "total_value": 114218.71
     },
     {
       "date": "2026-01-29",
       "stock_value": 41784.71,
       "nsp_value": 72702.69,
-      "cash_value": -1256.83,
-      "total_value": 113230.57
+      "cash_value": 743.17,
+      "total_value": 115230.57
     },
     {
       "date": "2026-01-30",
       "stock_value": 42649.94,
       "nsp_value": 72775.26,
-      "cash_value": -1256.83,
-      "total_value": 114168.37
+      "cash_value": 743.17,
+      "total_value": 116168.37
     },
     {
       "date": "2026-02-02",
       "stock_value": 33104.22,
       "nsp_value": 72989.12,
-      "cash_value": 7056.57,
-      "total_value": 113149.91
+      "cash_value": 9056.57,
+      "total_value": 115149.91
     },
     {
       "date": "2026-02-03",
       "stock_value": 33381.67,
       "nsp_value": 73060.67,
-      "cash_value": 7056.57,
-      "total_value": 113498.91
+      "cash_value": 9056.57,
+      "total_value": 115498.91
     },
     {
       "date": "2026-02-04",
       "stock_value": 33406.57,
       "nsp_value": 83216.13,
-      "cash_value": -3025.92,
-      "total_value": 113596.77
+      "cash_value": -1025.92,
+      "total_value": 115596.77
     },
     {
       "date": "2026-02-05",
       "stock_value": 28270.46,
       "nsp_value": 83298.6,
-      "cash_value": 2769.08,
-      "total_value": 114338.14
+      "cash_value": 4769.08,
+      "total_value": 116338.14
     },
     {
       "date": "2026-02-06",
       "stock_value": 34008.69,
       "nsp_value": 83382.45,
-      "cash_value": -2989.02,
-      "total_value": 114402.12
+      "cash_value": -989.02,
+      "total_value": 116402.12
     },
     {
       "date": "2026-02-09",
       "stock_value": 35253.39,
       "nsp_value": 83630.58,
-      "cash_value": -2989.02,
-      "total_value": 115894.95
+      "cash_value": -989.02,
+      "total_value": 117894.95
     },
     {
       "date": "2026-02-10",
       "stock_value": 35618.22,
       "nsp_value": 83711.43,
-      "cash_value": -2989.02,
-      "total_value": 116340.62
+      "cash_value": -989.02,
+      "total_value": 118340.62
     },
     {
       "date": "2026-02-11",
       "stock_value": 36252.12,
       "nsp_value": 83793.62,
-      "cash_value": -2989.02,
-      "total_value": 117056.72
+      "cash_value": -989.02,
+      "total_value": 119056.72
     },
     {
       "date": "2026-02-12",
       "stock_value": 35476.94,
       "nsp_value": 83876.2,
-      "cash_value": -954.02,
-      "total_value": 118399.12
+      "cash_value": 1045.98,
+      "total_value": 120399.12
     },
     {
       "date": "2026-02-13",
       "stock_value": 22920.88,
       "nsp_value": 83956.5,
-      "cash_value": 12526.02,
-      "total_value": 119403.4
+      "cash_value": 14526.02,
+      "total_value": 121403.4
     },
     {
       "date": "2026-02-16",
       "stock_value": 27861.9,
       "nsp_value": 84203.24,
-      "cash_value": 7560.66,
-      "total_value": 119625.79
+      "cash_value": 9560.66,
+      "total_value": 121625.79
     },
     {
       "date": "2026-02-17",
       "stock_value": 30342.24,
       "nsp_value": 89784.56,
-      "cash_value": -2932.13,
-      "total_value": 117194.67
+      "cash_value": -932.13,
+      "total_value": 119194.67
     },
     {
       "date": "2026-02-18",
       "stock_value": 26826.05,
       "nsp_value": 89875.02,
-      "cash_value": -3162.77,
-      "total_value": 113538.31
+      "cash_value": -1162.77,
+      "total_value": 115538.31
     },
     {
       "date": "2026-02-19",
       "stock_value": 25648.77,
       "nsp_value": 89963.04,
-      "cash_value": -3162.77,
-      "total_value": 112449.04
+      "cash_value": -1162.77,
+      "total_value": 114449.04
     },
     {
       "date": "2026-02-20",
       "stock_value": 26023.76,
       "nsp_value": 90051.6,
-      "cash_value": -3162.77,
-      "total_value": 112912.59
+      "cash_value": -1162.77,
+      "total_value": 114912.59
     },
     {
       "date": "2026-02-23",
       "stock_value": 26538.87,
       "nsp_value": 90314.44,
-      "cash_value": -3162.77,
-      "total_value": 113690.54
+      "cash_value": -1162.77,
+      "total_value": 115690.54
     },
     {
       "date": "2026-02-24",
       "stock_value": 26301.47,
       "nsp_value": 90403.23,
-      "cash_value": -3162.77,
-      "total_value": 113541.93
+      "cash_value": -1162.77,
+      "total_value": 115541.93
     },
     {
       "date": "2026-02-25",
       "stock_value": 26016.34,
       "nsp_value": 90490.9,
-      "cash_value": -3162.77,
-      "total_value": 113344.47
+      "cash_value": -1162.77,
+      "total_value": 115344.47
     },
     {
       "date": "2026-02-26",
       "stock_value": 21143.14,
       "nsp_value": 88277.47,
-      "cash_value": 4586.57,
-      "total_value": 114007.17
+      "cash_value": 6586.57,
+      "total_value": 116007.17
     },
     {
       "date": "2026-02-27",
       "stock_value": 20851.19,
       "nsp_value": 88363.78,
-      "cash_value": 4586.57,
-      "total_value": 113801.54
+      "cash_value": 6586.57,
+      "total_value": 115801.54
     },
     {
       "date": "2026-03-02",
       "stock_value": 20168.44,
       "nsp_value": 88617.35,
-      "cash_value": 4586.57,
-      "total_value": 113372.36
+      "cash_value": 6586.57,
+      "total_value": 115372.36
     },
     {
       "date": "2026-03-03",
       "stock_value": 20141.55,
       "nsp_value": 88703.49,
-      "cash_value": 1991.57,
-      "total_value": 110836.6
+      "cash_value": 3991.57,
+      "total_value": 112836.6
     },
     {
       "date": "2026-03-04",
       "stock_value": 20538.6,
       "nsp_value": 88796.32,
-      "cash_value": 1991.57,
-      "total_value": 111326.49
+      "cash_value": 3991.57,
+      "total_value": 113326.49
     },
     {
       "date": "2026-03-05",
       "stock_value": 20548.08,
       "nsp_value": 78104.85,
-      "cash_value": 12776.55,
-      "total_value": 111429.48
+      "cash_value": 14776.55,
+      "total_value": 113429.48
     },
     {
       "date": "2026-03-06",
       "stock_value": 31898.1,
       "nsp_value": 78185.2,
-      "cash_value": -668.93,
-      "total_value": 109414.38
+      "cash_value": 1331.07,
+      "total_value": 111414.38
     },
     {
       "date": "2026-03-09",
       "stock_value": 33829.74,
       "nsp_value": 78429.65,
-      "cash_value": -668.93,
-      "total_value": 111590.46
+      "cash_value": 1331.07,
+      "total_value": 113590.46
     },
     {
       "date": "2026-03-10",
       "stock_value": 38369.89,
       "nsp_value": 78504.42,
-      "cash_value": -2815.25,
-      "total_value": 114059.06
+      "cash_value": -815.25,
+      "total_value": 116059.06
     },
     {
       "date": "2026-03-11",
       "stock_value": 38816.54,
       "nsp_value": 78587.0,
-      "cash_value": -1884.25,
-      "total_value": 115519.29
+      "cash_value": 115.75,
+      "total_value": 117519.29
     },
     {
       "date": "2026-03-12",
       "stock_value": 40773.69,
       "nsp_value": 78668.01,
-      "cash_value": -2838.29,
-      "total_value": 116603.42
+      "cash_value": -838.29,
+      "total_value": 118603.42
     },
     {
       "date": "2026-03-13",
       "stock_value": 32417.47,
       "nsp_value": 78749.88,
-      "cash_value": 12114.61,
-      "total_value": 123281.97
+      "cash_value": 14114.61,
+      "total_value": 125281.97
     },
     {
       "date": "2026-03-16",
       "stock_value": 35256.86,
       "nsp_value": 78990.78,
-      "cash_value": 9028.41,
-      "total_value": 123276.06
+      "cash_value": 11028.41,
+      "total_value": 125276.06
     },
     {
       "date": "2026-03-17",
       "stock_value": 40446.12,
       "nsp_value": 86873.73,
-      "cash_value": -2814.69,
-      "total_value": 124505.16
+      "cash_value": -814.69,
+      "total_value": 126505.16
     },
     {
       "date": "2026-03-18",
       "stock_value": 39307.5,
       "nsp_value": 86964.96,
-      "cash_value": -2814.69,
-      "total_value": 123457.77
+      "cash_value": -814.69,
+      "total_value": 125457.77
     },
     {
       "date": "2026-03-19",
       "stock_value": 39422.21,
       "nsp_value": 87058.97,
-      "cash_value": -2814.69,
-      "total_value": 123666.49
+      "cash_value": -814.69,
+      "total_value": 125666.49
     },
     {
       "date": "2026-03-23",
       "stock_value": 40074.4,
       "nsp_value": 87429.5,
-      "cash_value": -2814.69,
-      "total_value": 124689.21
+      "cash_value": -814.69,
+      "total_value": 126689.21
     },
     {
       "date": "2026-03-24",
       "stock_value": 39221.81,
       "nsp_value": 87522.62,
-      "cash_value": -2814.69,
-      "total_value": 123929.74
+      "cash_value": -814.69,
+      "total_value": 125929.74
     },
     {
       "date": "2026-03-25",
       "stock_value": 39579.85,
       "nsp_value": 87616.19,
-      "cash_value": -2814.69,
-      "total_value": 124381.36
+      "cash_value": -814.69,
+      "total_value": 126381.36
     },
     {
       "date": "2026-03-26",
       "stock_value": 39215.69,
       "nsp_value": 82670.18,
-      "cash_value": 2224.83,
-      "total_value": 124110.7
+      "cash_value": 4224.83,
+      "total_value": 126110.7
     },
     {
       "date": "2026-03-27",
       "stock_value": 43923.2,
       "nsp_value": 82756.21,
-      "cash_value": -2739.17,
-      "total_value": 123940.24
+      "cash_value": -739.17,
+      "total_value": 125940.24
     },
     {
       "date": "2026-03-30",
       "stock_value": 43398.1,
       "nsp_value": 83023.36,
-      "cash_value": -2739.17,
-      "total_value": 123682.29
+      "cash_value": -739.17,
+      "total_value": 125682.29
     },
     {
       "date": "2026-03-31",
       "stock_value": 44551.56,
       "nsp_value": 83112.96,
-      "cash_value": -2739.17,
-      "total_value": 124925.36
+      "cash_value": -739.17,
+      "total_value": 126925.36
     },
     {
       "date": "2026-04-01",
       "stock_value": 50071.36,
       "nsp_value": 72896.76,
-      "cash_value": 2865.01,
-      "total_value": 125833.12
+      "cash_value": 4865.01,
+      "total_value": 127833.12
     },
     {
       "date": "2026-04-02",
       "stock_value": 45419.66,
       "nsp_value": 72978.13,
-      "cash_value": 7385.65,
-      "total_value": 125783.44
+      "cash_value": 9385.65,
+      "total_value": 127783.44
     },
     {
       "date": "2026-04-03",
       "stock_value": 45678.86,
       "nsp_value": 73053.93,
-      "cash_value": 7385.65,
-      "total_value": 126118.43
+      "cash_value": 9385.65,
+      "total_value": 128118.43
     },
     {
       "date": "2026-04-06",
       "stock_value": 46725.23,
       "nsp_value": 80189.83,
-      "cash_value": -2573.58,
-      "total_value": 124341.48
+      "cash_value": -573.58,
+      "total_value": 126341.48
     },
     {
       "date": "2026-04-07",
       "stock_value": 45779.06,
       "nsp_value": 80280.17,
-      "cash_value": -2573.58,
-      "total_value": 123485.65
+      "cash_value": -573.58,
+      "total_value": 125485.65
     },
     {
       "date": "2026-04-08",
       "stock_value": 48639.13,
       "nsp_value": 80364.26,
-      "cash_value": -2573.58,
-      "total_value": 126429.8
+      "cash_value": -573.58,
+      "total_value": 128429.8
     },
     {
       "date": "2026-04-09",
       "stock_value": 53420.44,
       "nsp_value": 80452.37,
-      "cash_value": -2573.58,
-      "total_value": 131299.23
+      "cash_value": -573.58,
+      "total_value": 133299.23
     },
     {
       "date": "2026-04-10",
       "stock_value": 45644.31,
       "nsp_value": 80538.23,
-      "cash_value": 6483.28,
-      "total_value": 132665.82
+      "cash_value": 8483.28,
+      "total_value": 134665.82
     },
     {
       "date": "2026-04-13",
       "stock_value": 47079.16,
       "nsp_value": 80799.16,
-      "cash_value": 4492.6,
-      "total_value": 132370.92
+      "cash_value": 6492.6,
+      "total_value": 134370.92
     },
     {
       "date": "2026-04-14",
       "stock_value": 48837.35,
       "nsp_value": 80885.61,
-      "cash_value": 2998.2,
-      "total_value": 132721.16
+      "cash_value": 4998.2,
+      "total_value": 134721.16
     },
     {
       "date": "2026-04-15",
       "stock_value": 49009.39,
       "nsp_value": 80972.73,
-      "cash_value": 2998.2,
-      "total_value": 132980.31
+      "cash_value": 4998.2,
+      "total_value": 134980.31
     },
     {
       "date": "2026-04-16",
       "stock_value": 48539.01,
       "nsp_value": 81061.55,
-      "cash_value": 2998.2,
-      "total_value": 132598.75
+      "cash_value": 4998.2,
+      "total_value": 134598.75
     },
     {
       "date": "2026-04-17",
       "stock_value": 47869.78,
       "nsp_value": 86849.69,
-      "cash_value": -346.62,
-      "total_value": 134372.85
+      "cash_value": 1653.38,
+      "total_value": 136372.85
     },
     {
       "date": "2026-04-20",
       "stock_value": 46696.54,
       "nsp_value": 87132.17,
-      "cash_value": -346.62,
-      "total_value": 133482.09
+      "cash_value": 1653.38,
+      "total_value": 135482.09
     },
     {
       "date": "2026-04-21",
       "stock_value": 46309.21,
       "nsp_value": 87224.97,
-      "cash_value": -346.62,
-      "total_value": 133187.56
+      "cash_value": 1653.38,
+      "total_value": 135187.56
     },
     {
       "date": "2026-04-22",
       "stock_value": 48173.51,
       "nsp_value": 87318.95,
-      "cash_value": -2774.1,
-      "total_value": 132718.37
+      "cash_value": -774.1,
+      "total_value": 134718.37
     },
     {
       "date": "2026-04-24",
       "stock_value": 48309.69,
       "nsp_value": 87505.89,
-      "cash_value": -2774.1,
-      "total_value": 133041.48
+      "cash_value": -774.1,
+      "total_value": 135041.48
     },
     {
       "date": "2026-04-27",
       "stock_value": 49242.67,
       "nsp_value": 87781.0,
-      "cash_value": -2774.1,
-      "total_value": 134249.57
+      "cash_value": -774.1,
+      "total_value": 136249.57
     },
     {
       "date": "2026-04-28",
       "stock_value": 48523.18,
       "nsp_value": 87874.01,
-      "cash_value": -2774.1,
-      "total_value": 133623.09
+      "cash_value": -774.1,
+      "total_value": 135623.09
     },
     {
       "date": "2026-04-29",
       "stock_value": 48089.96,
       "nsp_value": 87965.89,
-      "cash_value": -2774.1,
-      "total_value": 133281.75
+      "cash_value": -774.1,
+      "total_value": 135281.75
     },
     {
       "date": "2026-04-30",
       "stock_value": 25302.26,
       "nsp_value": 88060.42,
-      "cash_value": 20005.75,
-      "total_value": 133368.43
+      "cash_value": 22005.75,
+      "total_value": 135368.43
     },
     {
       "date": "2026-05-04",
       "stock_value": 24675.21,
       "nsp_value": 88439.09,
-      "cash_value": 20005.75,
-      "total_value": 133120.05
+      "cash_value": 22005.75,
+      "total_value": 135120.05
     },
     {
       "date": "2026-05-05",
       "stock_value": 24891.24,
       "nsp_value": 88534.8,
-      "cash_value": 20005.75,
-      "total_value": 133431.79
+      "cash_value": 22005.75,
+      "total_value": 135431.79
     },
     {
       "date": "2026-05-06",
       "stock_value": 33406.53,
       "nsp_value": 103929.57,
-      "cash_value": -2757.92,
-      "total_value": 134578.18
+      "cash_value": -757.92,
+      "total_value": 136578.18
     },
     {
       "date": "2026-05-07",
       "stock_value": 34079.12,
       "nsp_value": 104041.42,
-      "cash_value": -2757.92,
-      "total_value": 135362.62
+      "cash_value": -757.92,
+      "total_value": 137362.62
     },
     {
       "date": "2026-05-08",
       "stock_value": 34010.02,
       "nsp_value": 104153.39,
-      "cash_value": -2757.92,
-      "total_value": 135405.49
+      "cash_value": -757.92,
+      "total_value": 137405.49
     },
     {
       "date": "2026-05-11",
       "stock_value": 34444.1,
       "nsp_value": 104489.69,
-      "cash_value": -2757.92,
-      "total_value": 136175.87
+      "cash_value": -757.92,
+      "total_value": 138175.87
     },
     {
       "date": "2026-05-12",
       "stock_value": 33280.28,
       "nsp_value": 104602.74,
-      "cash_value": -2757.92,
-      "total_value": 135125.1
+      "cash_value": -757.92,
+      "total_value": 137125.1
     },
     {
       "date": "2026-05-13",
       "stock_value": 32589.79,
       "nsp_value": 102476.89,
-      "cash_value": -519.53,
-      "total_value": 134547.15
+      "cash_value": 1480.47,
+      "total_value": 136547.15
     },
     {
       "date": "2026-05-14",
       "stock_value": 32925.49,
       "nsp_value": 102587.09,
-      "cash_value": -519.53,
-      "total_value": 134993.05
+      "cash_value": 1480.47,
+      "total_value": 136993.05
     },
     {
       "date": "2026-05-15",
       "stock_value": 37008.79,
       "nsp_value": 97712.56,
-      "cash_value": -228.12,
-      "total_value": 134493.23
+      "cash_value": 1771.88,
+      "total_value": 136493.23
     },
     {
       "date": "2026-05-18",
       "stock_value": 36348.66,
       "nsp_value": 98026.7,
-      "cash_value": -1443.12,
-      "total_value": 132932.24
+      "cash_value": 556.88,
+      "total_value": 134932.24
     },
     {
       "date": "2026-05-20",
       "stock_value": 35659.82,
       "nsp_value": 98236.34,
-      "cash_value": -1443.12,
-      "total_value": 132453.04
+      "cash_value": 556.88,
+      "total_value": 134453.04
     },
     {
       "date": "2026-05-21",
       "stock_value": 32858.81,
       "nsp_value": 98341.13,
-      "cash_value": -1443.12,
-      "total_value": 129756.82
+      "cash_value": 556.88,
+      "total_value": 131756.82
     },
     {
       "date": "2026-05-22",
       "stock_value": 47498.54,
       "nsp_value": 86727.27,
-      "cash_value": -2221.79,
-      "total_value": 132004.02
+      "cash_value": -221.79,
+      "total_value": 134004.02
     },
     {
       "date": "2026-05-25",
       "stock_value": 48384.38,
       "nsp_value": 87006.39,
-      "cash_value": -2221.79,
-      "total_value": 133168.98
+      "cash_value": -221.79,
+      "total_value": 135168.98
     },
     {
       "date": "2026-05-26",
       "stock_value": 48255.56,
       "nsp_value": 87099.54,
-      "cash_value": -2221.79,
-      "total_value": 133133.31
+      "cash_value": -221.79,
+      "total_value": 135133.31
     },
     {
       "date": "2026-06-01",
       "stock_value": 49397.91,
       "nsp_value": 87660.07,
-      "cash_value": -2221.79,
-      "total_value": 134836.19
+      "cash_value": -221.79,
+      "total_value": 136836.19
     },
     {
       "date": "2026-06-02",
       "stock_value": 48909.49,
       "nsp_value": 87753.63,
-      "cash_value": -524.84,
-      "total_value": 136138.28
+      "cash_value": 1475.16,
+      "total_value": 138138.28
     },
     {
       "date": "2026-06-03",
       "stock_value": 50281.72,
       "nsp_value": 87848.02,
-      "cash_value": -2370.92,
-      "total_value": 135758.82
+      "cash_value": -370.92,
+      "total_value": 137758.82
     },
     {
       "date": "2026-06-04",
       "stock_value": 53629.82,
       "nsp_value": 82849.76,
-      "cash_value": -277.02,
-      "total_value": 136202.56
+      "cash_value": 1722.98,
+      "total_value": 138202.56
     },
     {
       "date": "2026-06-05",
       "stock_value": 54724.88,
       "nsp_value": 82938.78,
-      "cash_value": -2101.02,
-      "total_value": 135562.64
+      "cash_value": -101.02,
+      "total_value": 137562.64
     },
     {
       "date": "2026-06-08",
       "stock_value": 55429.73,
       "nsp_value": 83206.42,
-      "cash_value": -2101.02,
-      "total_value": 136535.13
+      "cash_value": -101.02,
+      "total_value": 138535.13
     },
     {
       "date": "2026-06-09",
       "stock_value": 62811.47,
       "nsp_value": 75296.63,
-      "cash_value": -1859.23,
-      "total_value": 136248.87
+      "cash_value": 140.77,
+      "total_value": 138248.87
     },
     {
       "date": "2026-06-10",
       "stock_value": 62344.53,
       "nsp_value": 75377.68,
-      "cash_value": -1859.23,
-      "total_value": 135862.98
+      "cash_value": 140.77,
+      "total_value": 137862.98
     },
     {
       "date": "2026-06-11",
       "stock_value": 62232.22,
       "nsp_value": 75458.99,
-      "cash_value": -1859.23,
-      "total_value": 135831.98
+      "cash_value": 140.77,
+      "total_value": 137831.98
     },
     {
       "date": "2026-06-12",
       "stock_value": 63886.16,
       "nsp_value": 75540.47,
-      "cash_value": -1859.23,
-      "total_value": 137567.41
+      "cash_value": 140.77,
+      "total_value": 139567.41
     },
     {
       "date": "2026-06-15",
       "stock_value": 76114.39,
       "nsp_value": 65478.83,
-      "cash_value": -1488.47,
-      "total_value": 140104.75
+      "cash_value": 511.53,
+      "total_value": 142104.75
     },
     {
       "date": "2026-06-16",
       "stock_value": 75949.83,
       "nsp_value": 65549.12,
-      "cash_value": -1488.47,
-      "total_value": 140010.48
+      "cash_value": 511.53,
+      "total_value": 142010.48
     },
     {
       "date": "2026-06-17",
       "stock_value": 75756.79,
       "nsp_value": 65619.57,
-      "cash_value": -1488.47,
-      "total_value": 139887.89
+      "cash_value": 511.53,
+      "total_value": 141887.89
     },
     {
       "date": "2026-06-18",
       "stock_value": 77475.15,
       "nsp_value": 65690.08,
-      "cash_value": -1488.47,
-      "total_value": 141676.76
+      "cash_value": 511.53,
+      "total_value": 143676.76
     },
     {
       "date": "2026-06-19",
       "stock_value": 76768.59,
       "nsp_value": 65760.72,
-      "cash_value": -1488.47,
-      "total_value": 141040.84
+      "cash_value": 511.53,
+      "total_value": 143040.84
     },
     {
       "date": "2026-06-22",
       "stock_value": 77044.67,
       "nsp_value": 65972.84,
-      "cash_value": -1574.07,
-      "total_value": 141443.44
+      "cash_value": 425.93,
+      "total_value": 143443.44
     },
     {
       "date": "2026-06-23",
       "stock_value": 75692.83,
       "nsp_value": 64311.13,
-      "cash_value": 158.54,
-      "total_value": 140162.5
+      "cash_value": 2158.54,
+      "total_value": 142162.5
     },
     {
       "date": "2026-06-24",
       "stock_value": 75085.63,
       "nsp_value": 64380.32,
-      "cash_value": 158.54,
-      "total_value": 139624.49
+      "cash_value": 2158.54,
+      "total_value": 141624.49
     },
     {
       "date": "2026-06-25",
       "stock_value": 73661.42,
       "nsp_value": 64449.58,
-      "cash_value": 158.54,
-      "total_value": 138269.54
+      "cash_value": 2158.54,
+      "total_value": 140269.54
     },
     {
       "date": "2026-06-26",
       "stock_value": 73995.58,
       "nsp_value": 64519.1,
-      "cash_value": -961.46,
-      "total_value": 137553.22
+      "cash_value": 1038.54,
+      "total_value": 139553.22
     },
     {
       "date": "2026-06-29",
       "stock_value": 69676.58,
       "nsp_value": 62111.56,
-      "cash_value": 5980.76,
-      "total_value": 137768.9
+      "cash_value": 7980.76,
+      "total_value": 139768.9
     },
     {
       "date": "2026-06-30",
       "stock_value": 69093.34,
       "nsp_value": 62178.52,
-      "cash_value": 3556.22,
-      "total_value": 134828.08
+      "cash_value": 5556.22,
+      "total_value": 136828.08
     },
     {
       "date": "2026-07-01",
       "stock_value": 70940.67,
       "nsp_value": 62245.41,
-      "cash_value": -2270.96,
-      "total_value": 130915.12
+      "cash_value": -270.96,
+      "total_value": 132915.12
     },
     {
       "date": "2026-07-02",
       "stock_value": 71158.01,
       "nsp_value": 62312.44,
-      "cash_value": -3282.96,
-      "total_value": 130187.49
+      "cash_value": -1282.96,
+      "total_value": 132187.49
     },
     {
       "date": "2026-07-03",
       "stock_value": 70209.65,
       "nsp_value": 62379.09,
-      "cash_value": -3282.96,
-      "total_value": 129305.78
+      "cash_value": -1282.96,
+      "total_value": 131305.78
     },
     {
       "date": "2026-07-06",
       "stock_value": 71313.97,
       "nsp_value": 58539.46,
-      "cash_value": -224.18,
-      "total_value": 129629.25
+      "cash_value": 1775.82,
+      "total_value": 131629.25
     },
     {
       "date": "2026-07-07",
       "stock_value": 73954.82,
       "nsp_value": 58602.5,
-      "cash_value": -1578.38,
-      "total_value": 130978.94
+      "cash_value": 421.62,
+      "total_value": 132978.94
     },
     {
       "date": "2026-07-08",
       "stock_value": 71785.22,
       "nsp_value": 53647.32,
-      "cash_value": 5420.83,
-      "total_value": 130853.37
+      "cash_value": 7420.83,
+      "total_value": 132853.37
     },
     {
       "date": "2026-07-09",
       "stock_value": 65581.93,
       "nsp_value": 53704.97,
-      "cash_value": 10657.53,
-      "total_value": 129944.43
+      "cash_value": 12657.53,
+      "total_value": 131944.43
     },
     {
       "date": "2026-07-10",
       "stock_value": 67602.24,
       "nsp_value": 53762.74,
-      "cash_value": 9769.53,
-      "total_value": 131134.51
+      "cash_value": 11769.53,
+      "total_value": 133134.51
     },
     {
       "date": "2026-07-13",
       "stock_value": 63619.4,
       "nsp_value": 53936.1,
-      "cash_value": 13544.73,
-      "total_value": 131100.23
+      "cash_value": 15544.73,
+      "total_value": 133100.23
     },
     {
       "date": "2026-07-14",
       "stock_value": 63936.68,
       "nsp_value": 53993.74,
-      "cash_value": 13544.73,
-      "total_value": 131475.15
+      "cash_value": 15544.73,
+      "total_value": 133475.15
     },
     {
       "date": "2026-07-16",
       "stock_value": 63906.78,
       "nsp_value": 69204.75,
-      "cash_value": 240.06,
-      "total_value": 133351.59
+      "cash_value": 2240.06,
+      "total_value": 135351.59
     },
     {
       "date": "2026-07-17",
       "stock_value": 66347.41,
       "nsp_value": 69278.67,
-      "cash_value": 2535.06,
-      "total_value": 138161.14
+      "cash_value": 4535.06,
+      "total_value": 140161.14
     },
     {
       "date": "2026-07-20",
       "stock_value": 67149.48,
       "nsp_value": 69501.14,
-      "cash_value": 2535.06,
-      "total_value": 139185.68
+      "cash_value": 4535.06,
+      "total_value": 141185.68
     },
     {
       "date": "2026-07-21",
       "stock_value": 67870.57,
       "nsp_value": 71574.56,
-      "cash_value": 535.37,
-      "total_value": 139980.5
+      "cash_value": 2535.37,
+      "total_value": 141980.5
     },
     {
       "date": "2026-07-22",
       "stock_value": 61553.9,
       "nsp_value": 69594.59,
-      "cash_value": 9802.69,
-      "total_value": 140951.18
+      "cash_value": 11802.69,
+      "total_value": 142951.18
     },
     {
       "date": "2026-07-23",
       "stock_value": 61236.85,
       "nsp_value": 69668.14,
-      "cash_value": 5801.41,
-      "total_value": 136706.4
+      "cash_value": 7801.41,
+      "total_value": 138706.4
     },
     {
       "date": "2026-07-24",
       "stock_value": 61487.19,
       "nsp_value": 69741.77,
-      "cash_value": 5801.41,
-      "total_value": 137030.37
+      "cash_value": 7801.41,
+      "total_value": 139030.37
     },
     {
       "date": "2026-07-27",
       "stock_value": 56736.63,
       "nsp_value": 69963.1,
-      "cash_value": 10312.41,
-      "total_value": 137012.14
+      "cash_value": 12312.41,
+      "total_value": 139012.14
     },
     {
       "date": "2026-07-28",
       "stock_value": 57010.27,
       "nsp_value": 70036.85,
-      "cash_value": 10312.41,
-      "total_value": 137359.53
+      "cash_value": 12312.41,
+      "total_value": 139359.53
     },
     {
       "date": "2026-07-29",
       "stock_value": 58442.44,
       "nsp_value": 70111.02,
-      "cash_value": 7631.41,
-      "total_value": 136184.87
+      "cash_value": 9631.41,
+      "total_value": 138184.87
     },
     {
       "date": "2026-07-30",
       "stock_value": 55814.91,
       "nsp_value": 77183.72,
-      "cash_value": 4924.91,
-      "total_value": 137923.54
+      "cash_value": 6924.91,
+      "total_value": 139923.54
     },
     {
       "date": "2026-07-31",
       "stock_value": 56545.6,
       "nsp_value": 77264.76,
-      "cash_value": 4924.91,
-      "total_value": 138735.27
+      "cash_value": 6924.91,
+      "total_value": 140735.27
     },
     {
       "date": "2026-08-03",
       "stock_value": 52115.55,
       "nsp_value": 77510.93,
-      "cash_value": 10076.91,
-      "total_value": 139703.39
+      "cash_value": 12076.91,
+      "total_value": 141703.39
     },
     {
       "date": "2026-08-04",
       "stock_value": 57878.71,
       "nsp_value": 84103.58,
-      "cash_value": -1444.37,
-      "total_value": 140537.92
+      "cash_value": 555.63,
+      "total_value": 142537.92
     },
     {
       "date": "2026-08-05",
       "stock_value": 58092.02,
       "nsp_value": 84194.1,
-      "cash_value": -1444.37,
-      "total_value": 140841.75
+      "cash_value": 555.63,
+      "total_value": 142841.75
     },
     {
       "date": "2026-08-06",
       "stock_value": 60888.43,
       "nsp_value": 84284.43,
-      "cash_value": -1444.37,
-      "total_value": 143728.49
+      "cash_value": 555.63,
+      "total_value": 145728.49
     },
     {
       "date": "2026-08-07",
       "stock_value": 58186.17,
       "nsp_value": 84375.22,
-      "cash_value": 1313.63,
-      "total_value": 143875.02
+      "cash_value": 3313.63,
+      "total_value": 145875.02
     },
     {
       "date": "2026-08-10",
       "stock_value": 52716.08,
       "nsp_value": 84649.71,
-      "cash_value": 6907.13,
-      "total_value": 144272.92
+      "cash_value": 8907.13,
+      "total_value": 146272.92
     },
     {
       "date": "2026-08-11",
       "stock_value": 52595.49,
       "nsp_value": 84740.51,
-      "cash_value": 6907.13,
-      "total_value": 144243.13
+      "cash_value": 8907.13,
+      "total_value": 146243.13
     },
     {
       "date": "2026-08-12",
       "stock_value": 53031.24,
       "nsp_value": 84830.98,
-      "cash_value": 6907.13,
-      "total_value": 144769.35
+      "cash_value": 8907.13,
+      "total_value": 146769.35
     },
     {
       "date": "2026-08-13",
       "stock_value": 53345.13,
       "nsp_value": 84921.5,
-      "cash_value": 6907.13,
-      "total_value": 145173.76
+      "cash_value": 8907.13,
+      "total_value": 147173.76
     },
     {
       "date": "2026-08-14",
       "stock_value": 56632.26,
       "nsp_value": 91310.85,
-      "cash_value": -1940.33,
-      "total_value": 146002.78
+      "cash_value": 59.67,
+      "total_value": 148002.78
     },
     {
       "date": "2026-08-17",
       "stock_value": 57005.74,
       "nsp_value": 91601.05,
-      "cash_value": -1940.33,
-      "total_value": 146666.46
+      "cash_value": 59.67,
+      "total_value": 148666.46
     },
     {
       "date": "2026-08-18",
       "stock_value": 57651.24,
       "nsp_value": 91698.16,
-      "cash_value": -1940.33,
-      "total_value": 147409.07
+      "cash_value": 59.67,
+      "total_value": 149409.07
     },
     {
       "date": "2026-08-19",
       "stock_value": 57311.94,
       "nsp_value": 89218.17,
-      "cash_value": 637.12,
-      "total_value": 147167.23
+      "cash_value": 2637.12,
+      "total_value": 149167.23
     },
     {
       "date": "2026-08-20",
       "stock_value": 59056.49,
       "nsp_value": 89313.51,
-      "cash_value": -1497.88,
-      "total_value": 146872.12
+      "cash_value": 502.12,
+      "total_value": 148872.12
     },
     {
       "date": "2026-08-21",
       "stock_value": 59898.59,
       "nsp_value": 89409.23,
-      "cash_value": -1497.88,
-      "total_value": 147809.94
+      "cash_value": 502.12,
+      "total_value": 149809.94
     },
     {
       "date": "2026-08-24",
       "stock_value": 60932.26,
       "nsp_value": 89696.77,
-      "cash_value": -1497.88,
-      "total_value": 149131.15
+      "cash_value": 502.12,
+      "total_value": 151131.15
     },
     {
       "date": "2026-08-25",
       "stock_value": 60695.57,
       "nsp_value": 89789.84,
-      "cash_value": -1497.88,
-      "total_value": 148987.53
+      "cash_value": 502.12,
+      "total_value": 150987.53
     },
     {
       "date": "2026-08-26",
       "stock_value": 62178.7,
       "nsp_value": 84883.88,
-      "cash_value": 3501.21,
-      "total_value": 150563.79
+      "cash_value": 5501.21,
+      "total_value": 152563.79
     },
     {
       "date": "2026-08-27",
       "stock_value": 59332.91,
       "nsp_value": 84971.57,
-      "cash_value": 3360.91,
-      "total_value": 147665.39
+      "cash_value": 5360.91,
+      "total_value": 149665.39
     },
     {
       "date": "2026-08-28",
       "stock_value": 60620.8,
       "nsp_value": 85060.03,
-      "cash_value": 3360.91,
-      "total_value": 149041.74
+      "cash_value": 5360.91,
+      "total_value": 151041.74
     },
     {
       "date": "2026-08-31",
       "stock_value": 58640.83,
       "nsp_value": 85322.99,
-      "cash_value": 3360.91,
-      "total_value": 147324.73
+      "cash_value": 5360.91,
+      "total_value": 149324.73
     },
     {
       "date": "2026-09-01",
       "stock_value": 62799.17,
       "nsp_value": 85411.27,
-      "cash_value": 3360.91,
-      "total_value": 151571.35
+      "cash_value": 5360.91,
+      "total_value": 153571.35
     },
     {
       "date": "2026-09-02",
       "stock_value": 63923.01,
       "nsp_value": 85499.41,
-      "cash_value": 3360.91,
-      "total_value": 152783.33
+      "cash_value": 5360.91,
+      "total_value": 154783.33
     },
     {
       "date": "2026-09-03",
       "stock_value": 65023.89,
       "nsp_value": 85587.35,
-      "cash_value": 3360.91,
-      "total_value": 153972.15
+      "cash_value": 5360.91,
+      "total_value": 155972.15
     },
     {
       "date": "2026-09-04",
       "stock_value": 60012.55,
       "nsp_value": 85675.38,
-      "cash_value": 9080.46,
-      "total_value": 154768.39
+      "cash_value": 11080.46,
+      "total_value": 156768.39
     },
     {
       "date": "2026-09-07",
       "stock_value": 60006.08,
       "nsp_value": 85939.43,
-      "cash_value": 9080.46,
-      "total_value": 155025.97
+      "cash_value": 11080.46,
+      "total_value": 157025.97
     },
     {
       "date": "2026-09-08",
       "stock_value": 60638.02,
       "nsp_value": 86028.5,
-      "cash_value": 9080.46,
-      "total_value": 155746.98
+      "cash_value": 11080.46,
+      "total_value": 157746.98
     },
     {
       "date": "2026-09-09",
       "stock_value": 60756.4,
       "nsp_value": 70622.38,
-      "cash_value": 24575.19,
-      "total_value": 155953.97
+      "cash_value": 26575.19,
+      "total_value": 157953.97
     },
     {
       "date": "2026-09-10",
       "stock_value": 60115.12,
       "nsp_value": 70694.6,
-      "cash_value": 24575.19,
-      "total_value": 155384.91
+      "cash_value": 26575.19,
+      "total_value": 157384.91
     },
     {
       "date": "2026-09-11",
       "stock_value": 60579.64,
       "nsp_value": 90765.29,
-      "cash_value": 4575.94,
-      "total_value": 155920.87
+      "cash_value": 6575.94,
+      "total_value": 157920.87
     },
     {
       "date": "2026-09-14",
       "stock_value": 65747.23,
       "nsp_value": 91031.54,
-      "cash_value": -1435.35,
-      "total_value": 155343.42
+      "cash_value": 564.65,
+      "total_value": 157343.42
     },
     {
       "date": "2026-09-15",
       "stock_value": 64527.56,
       "nsp_value": 91127.53,
-      "cash_value": -1435.35,
-      "total_value": 154219.74
+      "cash_value": 564.65,
+      "total_value": 156219.74
     },
     {
       "date": "2026-09-16",
-      "stock_value": 49504.07,
+      "stock_value": 49497.45,
       "nsp_value": 91217.04,
-      "cash_value": 10616.78,
-      "total_value": 151337.89
+      "cash_value": 12616.78,
+      "total_value": 153331.27
     },
     {
       "date": "2026-09-17",
-      "stock_value": 61087.34,
+      "stock_value": 61073.37,
       "nsp_value": 91300.78,
-      "cash_value": 571.14,
-      "total_value": 152959.26
+      "cash_value": 2571.14,
+      "total_value": 154945.29
     },
     {
       "date": "2026-09-18",
-      "stock_value": 60066.14,
+      "stock_value": 60052.43,
       "nsp_value": 91392.07,
-      "cash_value": 571.14,
-      "total_value": 152029.35
+      "cash_value": 2571.14,
+      "total_value": 154015.64
     },
     {
       "date": "2026-09-21",
-      "stock_value": 59904.5,
+      "stock_value": 59890.6,
       "nsp_value": 91661.63,
-      "cash_value": 571.14,
-      "total_value": 152137.27
+      "cash_value": 2571.14,
+      "total_value": 154123.37
     },
     {
       "date": "2026-09-22",
-      "stock_value": 59156.74,
+      "stock_value": 59142.96,
       "nsp_value": 91759.42,
-      "cash_value": 571.14,
-      "total_value": 151487.3
+      "cash_value": 2571.14,
+      "total_value": 153473.53
     },
     {
       "date": "2026-09-23",
-      "stock_value": 64119.21,
+      "stock_value": 64105.18,
       "nsp_value": 91848.14,
-      "cash_value": -4543.86,
-      "total_value": 151423.49
+      "cash_value": -2543.86,
+      "total_value": 153409.46
     },
     {
       "date": "2026-09-24",
-      "stock_value": 61101.41,
+      "stock_value": 61087.88,
       "nsp_value": 83243.11,
-      "cash_value": 5620.54,
-      "total_value": 149965.06
+      "cash_value": 7620.54,
+      "total_value": 151951.54
     },
     {
       "date": "2026-09-25",
-      "stock_value": 66277.78,
+      "stock_value": 66264.09,
       "nsp_value": 83329.65,
-      "cash_value": 482.14,
-      "total_value": 150089.57
+      "cash_value": 2482.14,
+      "total_value": 152075.88
     },
     {
       "date": "2026-09-28",
-      "stock_value": 64764.04,
+      "stock_value": 64750.53,
       "nsp_value": 83562.65,
-      "cash_value": 482.14,
-      "total_value": 148808.83
+      "cash_value": 2482.14,
+      "total_value": 150795.32
     },
     {
       "date": "2026-09-29",
-      "stock_value": 63769.05,
+      "stock_value": 63756.6,
       "nsp_value": 83660.88,
-      "cash_value": 482.14,
-      "total_value": 147912.07
+      "cash_value": 2482.14,
+      "total_value": 149899.62
     },
     {
       "date": "2026-09-30",
-      "stock_value": 63191.24,
+      "stock_value": 63178.86,
       "nsp_value": 83743.73,
-      "cash_value": 482.14,
-      "total_value": 147417.11
+      "cash_value": 2482.14,
+      "total_value": 149404.74
     },
     {
       "date": "2026-10-01",
-      "stock_value": 65156.99,
+      "stock_value": 65143.38,
       "nsp_value": 83825.2,
-      "cash_value": 482.14,
-      "total_value": 149464.33
+      "cash_value": 2482.14,
+      "total_value": 151450.72
     },
     {
       "date": "2026-10-02",
-      "stock_value": 64776.44,
+      "stock_value": 64763.1,
       "nsp_value": 83908.01,
-      "cash_value": 482.14,
-      "total_value": 149166.59
+      "cash_value": 2482.14,
+      "total_value": 151153.25
     },
     {
       "date": "2026-10-05",
-      "stock_value": 65693.14,
+      "stock_value": 65679.47,
       "nsp_value": 86149.19,
-      "cash_value": -1510.19,
-      "total_value": 150332.14
+      "cash_value": 489.81,
+      "total_value": 152318.47
     },
     {
       "date": "2026-10-06",
-      "stock_value": 65731.72,
+      "stock_value": 65717.89,
       "nsp_value": 86234.95,
-      "cash_value": -1510.19,
-      "total_value": 150456.48
+      "cash_value": 489.81,
+      "total_value": 152442.65
     },
     {
       "date": "2026-10-07",
       "stock_value": 65392.53,
       "nsp_value": 13685.68,
-      "cash_value": 70989.22,
-      "total_value": 150067.43
+      "cash_value": 72989.22,
+      "total_value": 152067.43
     },
     {
       "date": "2026-10-08",
       "stock_value": 66006.36,
       "nsp_value": 84408.06,
-      "cash_value": 240.12,
-      "total_value": 150654.54
+      "cash_value": 2240.12,
+      "total_value": 152654.54
     },
     {
       "date": "2026-10-09",
       "stock_value": 65737.06,
       "nsp_value": 84492.73,
-      "cash_value": 240.12,
-      "total_value": 150469.91
+      "cash_value": 2240.12,
+      "total_value": 152469.91
     },
     {
       "date": "2026-10-12",
       "stock_value": 64379.66,
       "nsp_value": 84745.44,
-      "cash_value": 1237.76,
-      "total_value": 150362.86
+      "cash_value": 3237.76,
+      "total_value": 152362.86
     },
     {
       "date": "2026-10-13",
       "stock_value": 64522.25,
       "nsp_value": 84831.2,
-      "cash_value": 1237.76,
-      "total_value": 150591.21
+      "cash_value": 3237.76,
+      "total_value": 152591.21
     },
     {
       "date": "2026-10-14",
       "stock_value": 63671.71,
       "nsp_value": 84916.18,
-      "cash_value": 1237.76,
-      "total_value": 149825.65
+      "cash_value": 3237.76,
+      "total_value": 151825.65
     },
     {
       "date": "2026-10-15",
       "stock_value": 63791.77,
       "nsp_value": 85001.2,
-      "cash_value": 1237.76,
-      "total_value": 150030.73
+      "cash_value": 3237.76,
+      "total_value": 152030.73
     },
     {
       "date": "2026-10-16",
       "stock_value": 62820.84,
       "nsp_value": 85086.18,
-      "cash_value": 1237.76,
-      "total_value": 149144.78
+      "cash_value": 3237.76,
+      "total_value": 151144.78
     },
     {
       "date": "2026-10-19",
       "stock_value": 62600.91,
       "nsp_value": 85342.02,
-      "cash_value": 1237.76,
-      "total_value": 149180.69
+      "cash_value": 3237.76,
+      "total_value": 151180.69
     },
     {
       "date": "2026-10-20",
       "stock_value": 63630.8,
       "nsp_value": 85427.44,
-      "cash_value": 1237.76,
-      "total_value": 150296.0
+      "cash_value": 3237.76,
+      "total_value": 152296.0
     },
     {
       "date": "2026-10-21",
       "stock_value": 62815.4,
       "nsp_value": 85513.07,
-      "cash_value": 1237.76,
-      "total_value": 149566.23
+      "cash_value": 3237.76,
+      "total_value": 151566.23
     },
     {
       "date": "2026-10-22",
       "stock_value": 62334.31,
       "nsp_value": 85598.3,
-      "cash_value": 1237.76,
-      "total_value": 149170.37
+      "cash_value": 3237.76,
+      "total_value": 151170.37
     },
     {
       "date": "2026-10-23",
       "stock_value": 61780.69,
       "nsp_value": 85657.83,
-      "cash_value": 1237.76,
-      "total_value": 148676.28
+      "cash_value": 3237.76,
+      "total_value": 150676.28
     },
     {
       "date": "2026-10-26",
       "stock_value": 61719.07,
       "nsp_value": 85906.31,
-      "cash_value": 1237.76,
-      "total_value": 148863.14
+      "cash_value": 3237.76,
+      "total_value": 150863.14
     },
     {
       "date": "2026-10-27",
       "stock_value": 61894.62,
       "nsp_value": 85991.12,
-      "cash_value": 1237.76,
-      "total_value": 149123.5
+      "cash_value": 3237.76,
+      "total_value": 151123.5
     },
     {
       "date": "2026-10-28",
       "stock_value": 61778.73,
       "nsp_value": 86076.05,
-      "cash_value": 1237.76,
-      "total_value": 149092.54
+      "cash_value": 3237.76,
+      "total_value": 151092.54
     },
     {
       "date": "2026-10-30",
       "stock_value": 60284.92,
       "nsp_value": 86246.75,
-      "cash_value": 1237.76,
-      "total_value": 147769.43
+      "cash_value": 3237.76,
+      "total_value": 149769.43
     },
     {
       "date": "2026-11-02",
       "stock_value": 62191.8,
       "nsp_value": 86503.16,
-      "cash_value": 242.16,
-      "total_value": 148937.12
+      "cash_value": 2242.16,
+      "total_value": 150937.12
     },
     {
       "date": "2026-11-03",
       "stock_value": 62146.35,
       "nsp_value": 86588.61,
-      "cash_value": 242.16,
-      "total_value": 148977.12
+      "cash_value": 2242.16,
+      "total_value": 150977.12
     },
     {
       "date": "2026-11-04",
       "stock_value": 63573.0,
       "nsp_value": 86674.07,
-      "cash_value": 242.16,
-      "total_value": 150489.23
+      "cash_value": 2242.16,
+      "total_value": 152489.23
     },
     {
       "date": "2026-11-05",
       "stock_value": 63929.95,
       "nsp_value": 86723.88,
-      "cash_value": 242.16,
-      "total_value": 150895.99
+      "cash_value": 2242.16,
+      "total_value": 152895.99
+    },
+    {
+      "date": "2026-11-06",
+      "stock_value": 64541.84,
+      "nsp_value": 86809.16,
+      "cash_value": 2242.16,
+      "total_value": 153593.16
+    },
+    {
+      "date": "2026-11-09",
+      "stock_value": 65057.78,
+      "nsp_value": 87065.92,
+      "cash_value": 2242.16,
+      "total_value": 154365.86
+    },
+    {
+      "date": "2026-11-10",
+      "stock_value": 64651.77,
+      "nsp_value": 87151.6,
+      "cash_value": 2242.16,
+      "total_value": 154045.53
+    },
+    {
+      "date": "2026-11-11",
+      "stock_value": 64317.07,
+      "nsp_value": 87237.4,
+      "cash_value": 2242.16,
+      "total_value": 153796.63
+    },
+    {
+      "date": "2026-11-12",
+      "stock_value": 64295.48,
+      "nsp_value": 87323.17,
+      "cash_value": 2242.16,
+      "total_value": 153860.81
+    },
+    {
+      "date": "2026-11-13",
+      "stock_value": 64495.81,
+      "nsp_value": 87408.8,
+      "cash_value": 2242.16,
+      "total_value": 154146.77
+    },
+    {
+      "date": "2026-11-16",
+      "stock_value": 64447.6,
+      "nsp_value": 87666.17,
+      "cash_value": 2242.16,
+      "total_value": 154355.93
+    },
+    {
+      "date": "2026-11-17",
+      "stock_value": 63889.56,
+      "nsp_value": 87752.19,
+      "cash_value": 2242.16,
+      "total_value": 153883.91
+    },
+    {
+      "date": "2026-11-18",
+      "stock_value": 63363.87,
+      "nsp_value": 87838.26,
+      "cash_value": 2242.16,
+      "total_value": 153444.29
+    },
+    {
+      "date": "2026-11-19",
+      "stock_value": 63318.84,
+      "nsp_value": 87924.45,
+      "cash_value": 2242.16,
+      "total_value": 153485.45
+    },
+    {
+      "date": "2026-11-20",
+      "stock_value": 62775.85,
+      "nsp_value": 88010.52,
+      "cash_value": 2242.16,
+      "total_value": 153028.53
+    },
+    {
+      "date": "2026-11-23",
+      "stock_value": 62780.86,
+      "nsp_value": 88269.33,
+      "cash_value": 2242.16,
+      "total_value": 153292.35
+    },
+    {
+      "date": "2026-11-24",
+      "stock_value": 62189.65,
+      "nsp_value": 88356.09,
+      "cash_value": 2242.16,
+      "total_value": 152787.9
+    },
+    {
+      "date": "2026-11-25",
+      "stock_value": 60932.0,
+      "nsp_value": 88443.08,
+      "cash_value": 2242.16,
+      "total_value": 151617.24
+    },
+    {
+      "date": "2026-11-26",
+      "stock_value": 61084.32,
+      "nsp_value": 88530.71,
+      "cash_value": 2242.16,
+      "total_value": 151857.19
+    },
+    {
+      "date": "2026-11-27",
+      "stock_value": 61002.05,
+      "nsp_value": 88619.7,
+      "cash_value": 2242.16,
+      "total_value": 151863.91
+    },
+    {
+      "date": "2026-11-30",
+      "stock_value": 60645.06,
+      "nsp_value": 88893.32,
+      "cash_value": 2242.16,
+      "total_value": 151780.54
+    },
+    {
+      "date": "2026-12-01",
+      "stock_value": 61108.38,
+      "nsp_value": 88985.01,
+      "cash_value": 2242.16,
+      "total_value": 152335.55
+    },
+    {
+      "date": "2026-12-02",
+      "stock_value": 61197.76,
+      "nsp_value": 89076.7,
+      "cash_value": 2242.16,
+      "total_value": 152516.62
+    },
+    {
+      "date": "2026-12-03",
+      "stock_value": 60873.98,
+      "nsp_value": 89168.56,
+      "cash_value": 2242.16,
+      "total_value": 152284.7
+    },
+    {
+      "date": "2026-12-04",
+      "stock_value": 60710.85,
+      "nsp_value": 89260.47,
+      "cash_value": 2242.16,
+      "total_value": 152213.48
+    },
+    {
+      "date": "2026-12-07",
+      "stock_value": 60073.8,
+      "nsp_value": 89538.45,
+      "cash_value": 2242.16,
+      "total_value": 151854.41
+    },
+    {
+      "date": "2026-12-08",
+      "stock_value": 59626.63,
+      "nsp_value": 89631.49,
+      "cash_value": 2242.16,
+      "total_value": 151500.28
+    },
+    {
+      "date": "2026-12-09",
+      "stock_value": 36307.95,
+      "nsp_value": 89724.62,
+      "cash_value": 25549.52,
+      "total_value": 151582.09
+    },
+    {
+      "date": "2026-12-10",
+      "stock_value": 36255.1,
+      "nsp_value": 89817.92,
+      "cash_value": 25549.52,
+      "total_value": 151622.54
+    },
+    {
+      "date": "2026-12-11",
+      "stock_value": 36307.95,
+      "nsp_value": 89911.39,
+      "cash_value": 25549.52,
+      "total_value": 151768.86
+    },
+    {
+      "date": "2026-12-14",
+      "stock_value": 36307.95,
+      "nsp_value": 90196.0,
+      "cash_value": 25549.52,
+      "total_value": 152053.47
+    },
+    {
+      "date": "2026-12-15",
+      "stock_value": 36413.65,
+      "nsp_value": 90294.4,
+      "cash_value": 25549.52,
+      "total_value": 152257.57
+    },
+    {
+      "date": "2026-12-16",
+      "stock_value": 36413.65,
+      "nsp_value": 90337.89,
+      "cash_value": 25549.52,
+      "total_value": 152301.06
     }
   ],
-  "portfolio_current_value": 150895.99,
+  "portfolio_current_value": 152301.06,
   "pnl_timeline": [
     {
       "date": "2025-11-13",
@@ -5988,6 +6398,24 @@
       "ticker": "AKCNS",
       "pnl": -1796.0,
       "cumulative_pnl": 23140.39
+    },
+    {
+      "date": "2026-12-09",
+      "ticker": "VAKBN",
+      "pnl": -448.38,
+      "cumulative_pnl": 22692.01
+    },
+    {
+      "date": "2026-12-09",
+      "ticker": "YKBNK",
+      "pnl": -1445.94,
+      "cumulative_pnl": 21246.07
+    },
+    {
+      "date": "2026-12-09",
+      "ticker": "ENJSA",
+      "pnl": -662.4,
+      "cumulative_pnl": 20583.67
     }
   ],
   "closed_trades": [
@@ -6770,6 +7198,42 @@
       "proceeds": 8457.4,
       "pnl": -1796.0,
       "pnl_pct": -17.52
+    },
+    {
+      "ticker": "VAKBN",
+      "buy_date": "2026-09-17",
+      "sell_date": "2026-12-09",
+      "qty": 159,
+      "avg_buy": 31.46,
+      "avg_sell": 28.64,
+      "cost": 5002.14,
+      "proceeds": 4553.76,
+      "pnl": -448.38,
+      "pnl_pct": -8.96
+    },
+    {
+      "ticker": "YKBNK",
+      "buy_date": "2026-04-10",
+      "sell_date": "2026-12-09",
+      "qty": 300,
+      "avg_buy": 36.4198,
+      "avg_sell": 31.6,
+      "cost": 10925.94,
+      "proceeds": 9480.0,
+      "pnl": -1445.94,
+      "pnl_pct": -13.23
+    },
+    {
+      "ticker": "ENJSA",
+      "buy_date": "2026-06-15",
+      "sell_date": "2026-12-09",
+      "qty": 92,
+      "avg_buy": 108.0,
+      "avg_sell": 100.8,
+      "cost": 9936.0,
+      "proceeds": 9273.6,
+      "pnl": -662.4,
+      "pnl_pct": -6.67
     }
   ],
   "balance_history": [
@@ -7662,12 +8126,12 @@
     "ENJSA": {
       "buy_qty": 223,
       "buy_amount": 20127.8,
-      "sell_qty": 131,
-      "sell_amount": 11645.9,
-      "realized_pnl": 1454.1,
+      "sell_qty": 223,
+      "sell_amount": 20919.5,
+      "realized_pnl": 791.7,
       "avg_buy": 90.2592,
-      "avg_sell": 88.9,
-      "pnl_pct": 7.22
+      "avg_sell": 93.8094,
+      "pnl_pct": 3.93
     },
     "EREGL": {
       "buy_qty": 196,
@@ -8002,12 +8466,12 @@
     "VAKBN": {
       "buy_qty": 350,
       "buy_amount": 10006.34,
-      "sell_qty": 191,
-      "sell_amount": 6260.98,
-      "realized_pnl": 1256.78,
+      "sell_qty": 350,
+      "sell_amount": 10814.74,
+      "realized_pnl": 808.4,
       "avg_buy": 28.5895,
-      "avg_sell": 32.78,
-      "pnl_pct": 12.56
+      "avg_sell": 30.8993,
+      "pnl_pct": 8.08
     },
     "YEOTK": {
       "buy_qty": 234,
@@ -8022,30 +8486,15 @@
     "YKBNK": {
       "buy_qty": 587,
       "buy_amount": 21689.86,
-      "sell_qty": 287,
-      "sell_amount": 11636.7,
-      "realized_pnl": 872.78,
+      "sell_qty": 587,
+      "sell_amount": 21116.7,
+      "realized_pnl": -573.16,
       "avg_buy": 36.9504,
-      "avg_sell": 40.546,
-      "pnl_pct": 4.02
+      "avg_sell": 35.9739,
+      "pnl_pct": -2.64
     }
   },
   "open_positions": {
-    "VAKBN": {
-      "qty": 159,
-      "avg_cost": 31.46,
-      "cost_basis": 5002.14
-    },
-    "ENJSA": {
-      "qty": 92,
-      "avg_cost": 108.0,
-      "cost_basis": 9936.0
-    },
-    "YKBNK": {
-      "qty": 300,
-      "avg_cost": 36.4198,
-      "cost_basis": 10925.94
-    },
     "DMLKTG": {
       "qty": 5285,
       "avg_cost": 6.937,
@@ -8053,61 +8502,61 @@
     }
   },
   "last_prices": {
-    "AAGYO": 7.54,
-    "AEFES": 16.77,
-    "AKBNK": 67.2,
-    "AKCNS": 184.5,
-    "AKSA": 9.92,
-    "ALBRK": 8.29,
-    "ALVES": 0.49,
-    "ASELS": 329.0,
-    "BETAE": 44.88,
-    "BIGCH": 2.68,
-    "BRSAN": 649.0,
-    "BULGS": 5.37,
-    "CIMSA": 42.5,
-    "EKDMR": 23.2,
-    "EKGYO": 17.45,
-    "EKIM": 15.51,
-    "ENJSA": 119.3,
-    "EREGL": 30.8,
-    "FRMPL": 18.96,
-    "GARAN": 142.0,
-    "GATEG": 86.3,
-    "GENKM": 6.63,
-    "GLRMK": 116.8,
-    "GRSEL": 279.0,
-    "HALKB": 40.1,
-    "INTET": 44.2,
-    "ISVEA": 14.52,
-    "KRDMD": 36.72,
-    "LXGYO": 5.66,
-    "MASFN": 35.02,
-    "MCARD": 120.0,
-    "METEN": 20.32,
-    "NETCD": 91.25,
-    "ORZAX": 61.0,
-    "PEKGY": 0.88,
-    "QUICK": 42.04,
-    "RYSAS": 26.68,
-    "SELEC": 72.85,
-    "SISE": 35.42,
-    "SSAAT": 23.72,
-    "SVGYO": 2.08,
-    "TATGD": 14.95,
-    "TKFEN": 197.0,
-    "TKNKA": 28.88,
-    "TOASO": 222.7,
-    "TRALT": 37.84,
-    "TSKB": 10.24,
-    "VAKBN": 31.8,
-    "YEOTK": 23.32,
-    "YKBNK": 36.52,
-    "ALTINS": 72.2,
-    "DMLKTG": 6.99,
-    "GOLDA": 6.15,
-    "SARAE": 31.02,
-    "SOHOE": 7.6
+    "AAGYO": 6.93,
+    "AEFES": 15.43,
+    "AKBNK": 56.05,
+    "AKCNS": 156.3,
+    "AKSA": 10.05,
+    "ALBRK": 7.04,
+    "ALVES": 0.35,
+    "ASELS": 354.5,
+    "BETAE": 46.58,
+    "BIGCH": 1.87,
+    "BRSAN": 667.5,
+    "BULGS": 5.46,
+    "CIMSA": 40.22,
+    "EKDMR": 19.18,
+    "EKGYO": 15.21,
+    "EKIM": 13.95,
+    "ENJSA": 101.0,
+    "EREGL": 30.18,
+    "FRMPL": 16.25,
+    "GARAN": 137.8,
+    "GATEG": 85.8,
+    "GENKM": 5.44,
+    "GLRMK": 110.7,
+    "GRSEL": 206.1,
+    "HALKB": 37.18,
+    "INTET": 32.6,
+    "ISVEA": 20.46,
+    "KRDMD": 35.9,
+    "LXGYO": 5.01,
+    "MASFN": 29.4,
+    "MCARD": 98.05,
+    "METEN": 19.93,
+    "NETCD": 72.45,
+    "ORZAX": 62.25,
+    "PEKGY": 0.94,
+    "QUICK": 48.98,
+    "RYSAS": 23.92,
+    "SELEC": 101.6,
+    "SISE": 30.12,
+    "SSAAT": 20.7,
+    "SVGYO": 2.86,
+    "TATGD": 14.92,
+    "TKFEN": 187.0,
+    "TKNKA": 33.62,
+    "TOASO": 269.25,
+    "TRALT": 34.66,
+    "TSKB": 8.66,
+    "VAKBN": 28.34,
+    "YEOTK": 23.42,
+    "YKBNK": 31.22,
+    "ALTINS": 66.46,
+    "DMLKTG": 6.89,
+    "GOLDA": 5.62,
+    "SARAE": 47.8,
+    "SOHOE": 4.13
   },
   "benchmark_prices": {
     "xu100": {
@@ -8354,7 +8803,34 @@
       "2026-11-02": 10961.7,
       "2026-11-03": 11023.6,
       "2026-11-04": 11478.1,
-      "2026-11-05": 11333.27
+      "2026-11-05": 11333.3,
+      "2026-11-06": 11482.6,
+      "2026-11-09": 11712.7,
+      "2026-11-10": 11661.9,
+      "2026-11-11": 11666.4,
+      "2026-11-12": 11811.2,
+      "2026-11-13": 11842.8,
+      "2026-11-16": 11841.8,
+      "2026-11-17": 11661.0,
+      "2026-11-18": 11477.4,
+      "2026-11-19": 11400.1,
+      "2026-11-20": 11131.3,
+      "2026-11-23": 11104.4,
+      "2026-11-24": 10965.9,
+      "2026-11-25": 10655.7,
+      "2026-11-26": 10743.1,
+      "2026-11-27": 10977.0,
+      "2026-11-30": 10944.9,
+      "2026-12-01": 11140.6,
+      "2026-12-02": 11107.6,
+      "2026-12-03": 10888.2,
+      "2026-12-04": 10922.5,
+      "2026-12-07": 10692.4,
+      "2026-12-08": 10665.3,
+      "2026-12-09": 10812.2,
+      "2026-12-10": 10839.5,
+      "2026-12-11": 10776.0,
+      "2026-12-14": 10888.3
     },
     "altin": {
       "2025-11-16": 5500.26,
@@ -8607,7 +9083,36 @@
       "2026-11-01": 6339.81,
       "2026-11-02": 6310.89,
       "2026-11-03": 6530.52,
-      "2026-11-04": 6604.82
+      "2026-11-04": 6566.86,
+      "2026-11-05": 6559.81,
+      "2026-11-08": 6677.75,
+      "2026-11-09": 6511.24,
+      "2026-11-10": 6438.5,
+      "2026-11-11": 6240.36,
+      "2026-11-12": 6286.53,
+      "2026-11-15": 6245.75,
+      "2026-11-16": 6238.14,
+      "2026-11-17": 6039.93,
+      "2026-11-18": 5880.65,
+      "2026-11-19": 5744.02,
+      "2026-11-22": 5912.31,
+      "2026-11-23": 5789.12,
+      "2026-11-24": 5837.54,
+      "2026-11-25": 5810.22,
+      "2026-11-26": 5963.21,
+      "2026-11-29": 5920.02,
+      "2026-11-30": 5893.22,
+      "2026-12-01": 5980.67,
+      "2026-12-02": 6106.17,
+      "2026-12-03": 6216.54,
+      "2026-12-06": 6199.4,
+      "2026-12-07": 6167.63,
+      "2026-12-08": 6290.72,
+      "2026-12-09": 6053.91,
+      "2026-12-10": 6139.48,
+      "2026-12-13": 6033.59,
+      "2026-12-14": 6102.86,
+      "2026-12-15": 6073.13
     }
   }
 }
