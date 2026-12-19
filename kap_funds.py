@@ -925,6 +925,8 @@ def _parse_blocks(pdf_bytes: bytes) -> dict:
             anc = []
             for ri, r in enumerate(rows):
                 tk = next((x for x in r['toks'] if norm(x['t']) in tick and x['x0'] < pw * 0.6), None)
+                if tk and _METAL_RE.search(r['text']):      # fiziki altın/gümüş kaydı (ALTIN KAYDİ (GR) …)
+                    tk = None
                 if tk:
                     anc.append((ri, tk))
             if not anc:
@@ -1054,14 +1056,23 @@ def _reweight(holdings: list, fund_value) -> bool:
     return True
 
 
+_METAL_RE = re.compile(r'KAYD[İIı]\s*\(GR|\(GR\)|\bXA[UG]\b|XAU\d|XAG\d|ALTIN\s+KAYD|G[ÜU]M[ÜU][ŞS]\s+KAYD', re.I)
+
+
+def _drop_metal(lines):
+    """Fiziki değerli maden kayıtları ('ALTIN KAYDİ (GR) TL XAU995/1000 …') hisse sanılmasın:
+    satır başındaki ALTIN/GÜMÜŞ kelimesi BIST kodu (ALTIN sertifikası vb.) gibi okunuyordu."""
+    return [l for l in lines if not _METAL_RE.search(l)]
+
+
 def parse_report(pdf_bytes: bytes) -> dict:
     """Hisse (PAY) pozisyonlarını hisse bazında toplar; şablonlar sırayla denenir (ilk sonuç veren kazanır)."""
-    lines = _pdf_lines(pdf_bytes)
+    lines = _drop_metal(_pdf_lines(pdf_bytes))
     num = _doc_num(lines)
     agg = _run_parsers(lines, num)
     columnar = False
     if not agg and sum(len(l) for l in lines) < 300:  # metin katmanı yok (taranmış görüntü): OCR
-        ol = _ocr_lines(pdf_bytes)
+        ol = _drop_metal(_ocr_lines(pdf_bytes))
         if ol:
             lines = ol
             num = _doc_num(lines)
@@ -1070,7 +1081,7 @@ def parse_report(pdf_bytes: bytes) -> dict:
                 agg = _parse_text_rows(lines)
     elif not agg and _looks_columnar(lines):        # sütun düzeni: konuma göre satır kurup yeniden dene
         columnar = True
-        pl = _plumber_lines(pdf_bytes)
+        pl = _drop_metal(_plumber_lines(pdf_bytes))
         if pl:
             lines = pl
             num = _doc_num(lines)
@@ -1607,15 +1618,51 @@ def status() -> dict:
         con.close()
 
 
+def suspect(since='2026-09', log=print, pause=3.0, dry=False) -> int:
+    """Şüpheli raporları yeniden okur: ima ettiği fiyatı (değer/lot) o ayın ortancasından çok sapan satırı olan
+    raporlar (fiziki altın/gümüş kaydı ya da kayık lot sütunu). KAP'a yavaş gider (istek arası `pause` sn)."""
+    import statistics
+    con = connect()
+    rows = con.execute('SELECT fund_code, period, stock, lots, value FROM kap_holdings WHERE period>=? AND lots>0 AND value>0',
+                       (since,)).fetchall()
+    vals = {}
+    for fc, per, st, l, v in rows:
+        vals.setdefault((per, st), []).append(v / l)
+    med = {k: statistics.median(x) for k, x in vals.items() if len(x) >= 3}
+    bad = sorted({(fc, per) for fc, per, st, l, v in rows
+                  if (per, st) in med and not (0.4 < (v / l) / med[(per, st)] < 2.5)})
+    log(f'şüpheli rapor: {len(bad)}')
+    n = 0
+    for fc, per in bad:
+        r = con.execute('SELECT disclosure_index, published FROM kap_reports WHERE fund_code=? AND period=?', (fc, per)).fetchone()
+        if not r or dry:
+            log(f'  {fc} {per} {r}')
+            continue
+        try:
+            parsed = parse_disclosure(r[0])
+        except Exception as e:                       # noqa: BLE001
+            log(f'  {fc} {per} HATA {e}')
+            time.sleep(pause * 3)
+            continue
+        if parsed is not None:
+            save_report(con, fc, {'period': per, 'index': r[0], 'published': r[1]}, parsed)
+            con.commit()
+            n += 1
+            log(f'  {fc} {per} -> {len(parsed["holdings"])} hisse')
+        time.sleep(pause)
+    con.close()
+    return n
+
+
 if __name__ == '__main__':
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history', 'backfill', 'derivs', 'repair'])
+    ap.add_argument('cmd', choices=['discover', 'run', 'monthly', 'fund', 'status', 'reparse', 'history', 'backfill', 'derivs', 'repair', 'suspect'])
     ap.add_argument('arg', nargs='?')
     ap.add_argument('--days', type=int, default=130)
     ap.add_argument('--budget', type=int, default=60, help='dakika')
     ap.add_argument('--workers', type=int, default=2)
     a = ap.parse_args()
-    if a.cmd in ('run', 'history', 'reparse', 'fund') and not _acquire_lock():
+    if a.cmd in ('run', 'history', 'reparse', 'fund', 'suspect') and not _acquire_lock():
         print('başka bir kap_funds süreci çalışıyor (data/kap_monthly.lock), çıkılıyor')
         sys.exit(0)
     if a.cmd == 'discover':
@@ -1638,6 +1685,8 @@ if __name__ == '__main__':
         repair(a.arg or '2026-01', budget_min=a.budget)
     elif a.cmd == 'derivs':                       # python kap_funds.py derivs 2026-01 --budget 180
         derivs(a.arg or '2026-01', a.budget)
+    elif a.cmd == 'suspect':                      # python kap_funds.py suspect 2026-09  (dry: arg=dry)
+        suspect('2026-09' if a.arg in (None, 'dry') else a.arg, dry=(a.arg == 'dry'))
     elif a.cmd == 'fund':
         run(a.days, a.budget, 1, only_codes={a.arg.upper()})
         print(status())
