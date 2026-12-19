@@ -31,6 +31,56 @@ STOCK = {
 }
 DETAIL_FIELDS = tuple(FLOW) + tuple(k for k in STOCK if k not in ('bireysel', 'tuzel', 'toplam'))
 
+# TCMB's 2025 revision is available from 28 June 2024. Before that date,
+# aggregate the archived deposit-bank and participation-bank series.
+ARCHIVE_START = date(2012, 12, 14)
+STOCK_START = date(2024, 6, 28)
+ARCHIVE_USD = {
+    'bireysel': ('28', '59'), 'tuzel': ('41', '66'),
+    'birey_usd': ('29', '60'), 'birey_eur': ('31', '62'),
+    'birey_diger': ('32', '63'), 'birey_altin': ('321', '631'),
+    'tuzel_usd': ('42', '67'), 'tuzel_eur': ('44', '69'),
+    'tuzel_diger': ('45', '70'), 'tuzel_altin': ('451', '701'),
+}
+ARCHIVE_TL = {
+    'tl_mevduat': ('003', '047'),
+    # Savings deposits at deposit banks and individuals at participation banks.
+    'birey_tl': ('006', '012', '018', '025', '031', '037', '049', '054'),
+    'yp_mevduat_tl': ('069', '100'),
+    'birey_yp_tl': ('078', '101'), 'tuzel_yp_tl': ('087', '104'),
+}
+
+
+def fetch_archive_group(groups, prefix, key):
+    codes = {code: prefix + code for group in groups.values() for code in group}
+    raw = fetch_weekly(codes, ARCHIVE_START, STOCK_START - timedelta(days=1), key)
+    return {day: {field: sum(values[code] for code in group)
+                  for field, group in groups.items() if all(code in values for code in group)}
+            for day, values in raw.items()}
+
+
+def fetch_archive_stocks(key):
+    usd = fetch_archive_group(ARCHIVE_USD, 'TP.YPMEVD.M', key)
+    tl = fetch_archive_group(ARCHIVE_TL, 'TP.MEVDUAT.I', key)
+    rows = {}
+    for day in sorted(usd.keys() | tl.keys()):
+        values = {**usd.get(day, {}), **tl.get(day, {})}
+        if all(field in values for field in ('bireysel', 'tuzel')):
+            values['toplam'] = values['bireysel'] + values['tuzel']
+        if all(field in values for field in ('tl_mevduat', 'birey_tl')):
+            values['tuzel_tl'] = values['tl_mevduat'] - values['birey_tl']
+        if values:
+            rows[day] = values
+    # Require full coverage at both ends before writing this static archive.
+    first = ARCHIVE_START.isoformat()
+    last = (STOCK_START - timedelta(days=7)).isoformat()
+    for day in (first, last):
+        if not all(field in rows.get(day, {}) for field in ('toplam', 'tl_mevduat', 'yp_mevduat_tl')):
+            raise ValueError(f'EVDS arşiv verisi eksik: {day}')
+    if not all(field in rows[last] for field in STOCK):
+        raise ValueError('EVDS arşiv son haftasında eksik mevduat kırılımı var.')
+    return rows
+
 
 def init_detail(conn):
     columns = ', '.join(f'{field} REAL' for field in DETAIL_FIELDS)
@@ -74,14 +124,21 @@ def update_detail(db_path=DB_PATH):
         init_detail(conn)
         last_flow = conn.execute('SELECT MAX(tarih) FROM dth_detail WHERE net_toplam IS NOT NULL').fetchone()[0]
         last_stock = conn.execute('SELECT MAX(tarih) FROM dth_detail WHERE tl_mevduat IS NOT NULL').fetchone()[0]
+        archive_loaded = conn.execute('SELECT 1 FROM dth_detail WHERE tarih = ? AND tl_mevduat IS NOT NULL', (ARCHIVE_START.isoformat(),)).fetchone()
     today = date.today()
     flow_start = max(date(2014, 2, 28), date.fromisoformat(last_flow) - timedelta(days=42)) if last_flow else date(2014, 2, 28)
-    stock_start = max(date(2024, 6, 28), date.fromisoformat(last_stock) - timedelta(days=42)) if last_stock else date(2024, 6, 28)
+    stock_start = max(STOCK_START, date.fromisoformat(last_stock) - timedelta(days=42)) if last_stock else STOCK_START
     flows = fetch_weekly(FLOW, flow_start, today, key)
     stocks = fetch_weekly(STOCK, stock_start, today, key)
     if not flows or not stocks:
         raise ValueError('EVDS DTH veri gruplarından biri boş döndü.')
+    archive = {} if archive_loaded else fetch_archive_stocks(key)
     with sqlite3.connect(db_path) as conn:
+        for day, values in archive.items():
+            if all(k in values for k in ('bireysel', 'tuzel', 'toplam')):
+                conn.execute('INSERT OR IGNORE INTO dth (tarih,bireysel,tuzel,toplam) VALUES (?,?,?,?)',
+                             (day, values['bireysel'], values['tuzel'], values['toplam']))
+            upsert_detail(conn, day, values)
         for day, values in flows.items():
             upsert_detail(conn, day, values)
         for day, values in stocks.items():
@@ -90,7 +147,7 @@ def update_detail(db_path=DB_PATH):
                     ON CONFLICT(tarih) DO UPDATE SET bireysel=excluded.bireysel,tuzel=excluded.tuzel,toplam=excluded.toplam''',
                     (day, values['bireysel'], values['tuzel'], values['toplam']))
             upsert_detail(conn, day, values)
-    return len(flows), len(stocks)
+    return len(flows), len(stocks) + len(archive)
 
 
 if __name__ == '__main__':

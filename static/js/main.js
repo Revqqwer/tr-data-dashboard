@@ -428,9 +428,28 @@ function dthChartOptions(unit='Mrd $') {
   return opts;
 }
 
-function dthLine(id,data,specs,unit='Mrd $',divisor=1000) {
+function dthStockOptions(rows,unit='Mrd $') {
+  const opts=dthChartOptions(unit);
+  const transition=rows.findIndex(row=>row.tarih==='28-06-2024');
+  if (transition>0) {
+    opts.plugins.annotation={annotations:{methodology:{
+      type:'line', xScaleID:'x', xMin:transition, xMax:transition,
+      borderColor:'#d97706', borderWidth:2, borderDash:[6,4], adjustScaleRange:false,
+      label:{display:true, content:'28.06.2024 · Yeni yöntem', position:'start',
+        color:'#ffffff', backgroundColor:'#92400e', font:{size:10}, padding:5}
+    }}};
+  }
+  opts.plugins.tooltip.callbacks.footer=items=>{
+    const row=rows[items[0]?.dataIndex];
+    return row ? (dthWeek(row.tarih)<dthWeek('28-06-2024')?'TCMB arşiv serisi · Eski yöntem':'TCMB yeni seri') : '';
+  };
+  return opts;
+}
+
+function dthLine(id,data,specs,unit='Mrd $',divisor=1000,stock=false) {
   const rows=dthChartRange(data,specs.map(([,key])=>key));
-  makeChart(id,'line',{labels:rows.map(row=>formatDateTR(row.tarih)),datasets:specs.map(([name,key,color])=>housingDataset(name,rows.map(row=>dthScale(row[key],divisor)),color))},dthChartOptions(unit));
+  const opts=stock?dthStockOptions(rows,unit):dthChartOptions(unit);
+  makeChart(id,'line',{labels:rows.map(row=>formatDateTR(row.tarih)),datasets:specs.map(([name,key,color])=>housingDataset(name,rows.map(row=>dthScale(row[key],divisor)),color))},opts);
 }
 
 function dthChartRange(data, keys) {
@@ -610,12 +629,14 @@ function renderDthCurrencyFlow(data) {
 }
 
 function renderDthStocks(data) {
-  dthLine('dthStockChart',data,[['Toplam','toplam',housingColors.blue],['Gerçek kişiler','bireysel',housingColors.teal],['Tüzel kişiler','tuzel',housingColors.amber]]);
-  dthLine('dthDollarizationChart',data,[['Toplam','dollarization',housingColors.blue],['Gerçek kişiler','personDollarization',housingColors.teal],['Tüzel kişiler','businessDollarization',housingColors.amber]],'%',1);
-  dthLine('dthTLChart',data,[['TL mevduat','tl_mevduat',housingColors.teal],['YP mevduat · TL karşılığı','yp_mevduat_tl',housingColors.blue]],'Trilyon TL',1e9);
-  const opts=dthChartOptions();opts.scales.x.stacked=true;opts.scales.y.stacked=true;opts.scales.y.beginAtZero=true;
+  dthLine('dthStockChart',data,[['Toplam','toplam',housingColors.blue],['Gerçek kişiler','bireysel',housingColors.teal],['Tüzel kişiler','tuzel',housingColors.amber]],'Mrd $',1000,true);
+  dthLine('dthDollarizationChart',data,[['Toplam','dollarization',housingColors.blue],['Gerçek kişiler','personDollarization',housingColors.teal],['Tüzel kişiler','businessDollarization',housingColors.amber]],'%',1,true);
+  dthLine('dthTLChart',data,[['TL mevduat','tl_mevduat',housingColors.teal],['YP mevduat · TL karşılığı','yp_mevduat_tl',housingColors.blue]],'Trilyon TL',1e9,true);
   const breakdown=[['Dolar','usd',housingColors.blue],['Euro','eur',housingColors.teal],['Kıymetli maden','gold',housingColors.amber],['Diğer','other',housingColors.purple]];
-  const rows=dthChartRange(data,breakdown.map(([,key])=>key));
+  const keys=breakdown.map(([,key])=>key);
+  const complete=data.map(row=>keys.every(key=>row[key]!=null)?row:{...row,usd:null,eur:null,gold:null,other:null});
+  const rows=dthChartRange(complete,keys);
+  const opts=dthStockOptions(rows);opts.scales.x.stacked=true;opts.scales.y.stacked=true;opts.scales.y.beginAtZero=true;
   makeChart('dthMixChart','bar',{labels:rows.map(row=>formatDateTR(row.tarih)),datasets:breakdown.map(([name,key,color])=>dthBarSeries(name,rows.map(row=>dthScale(row[key])),color))},opts);
 }
 
