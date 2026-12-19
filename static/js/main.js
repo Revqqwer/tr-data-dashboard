@@ -485,6 +485,8 @@ function aggregateDthParity(visible, months) {
     firstDate:group.rows[0].tarih,
     lastDate:group.rows[group.rows.length-1].tarih,
     net_toplam:dthSum(group.rows.map(row=>row.net_toplam)),
+    net_bireysel:dthSum(group.rows.map(row=>row.net_bireysel)),
+    net_tuzel:dthSum(group.rows.map(row=>row.net_tuzel)),
     parite:dthSum(group.rows.map(row=>row.parite)),
     stockChange:dthSum(group.rows.map(row=>row.stockChange))
   }));
@@ -498,10 +500,29 @@ function renderDthParity(visible) {
     const row=rows[items[0]?.dataIndex];
     return row&&months?`${formatDateTR(row.firstDate)} – ${formatDateTR(row.lastDate)} · ${row.weeks} hafta`:'';
   };
-  makeChart('dthParityChart','bar',{labels:rows.map(r=>r.label),datasets:[
-    dthBarSeries('Arındırılmış değişim',rows.map(r=>dthScale(r.net_toplam)),housingColors.teal,{stack:'delta'}),
-    dthBarSeries('Parite etkisi',rows.map(r=>dthScale(r.parite)),housingColors.purple,{stack:'delta'}),
-    housingDataset('Toplam değişim',rows.map(r=>dthScale(r.stockChange)),housingColors.amber,{type:'line',stack:'total',pointRadius:months?3:1,tension:0})]},opts);
+  const breakdown=document.getElementById('dthParityBreakdown').value;
+  const bar=(label,key,color)=>dthBarSeries(label,rows.map(r=>dthScale(r[key])),color,{stack:'delta'});
+  const line=(label,key)=>housingDataset(label,rows.map(r=>dthScale(r[key])),housingColors.amber,
+    {type:'line',stack:'total',pointRadius:months?3:1,tension:0});
+  const person=bar('Gerçek kişiler · arındırılmış','net_bireysel',housingColors.teal);
+  const business=bar('Tüzel kişiler · arındırılmış','net_tuzel',housingColors.blue);
+  const net=bar('Toplam arındırılmış değişim','net_toplam',housingColors.teal);
+  const parity=bar('Toplam parite etkisi','parite',housingColors.purple);
+  const stock=line('Toplam stok değişimi','stockChange');
+  const views={
+    split: {datasets:[person,business,parity,stock], description:'Gerçek ve tüzel kişilerin arındırılmış net işlemleri, toplam parite etkisi ve stok değişimi'},
+    total: {datasets:[net,parity,stock], description:'Toplam arındırılmış net işlem, parite etkisi ve stok değişimi'},
+    net: {datasets:[person,business,line('Toplam arındırılmış değişim','net_toplam')], description:'Gerçek ve tüzel kişilerin parite ve fiyat etkisinden arındırılmış net değişimleri'},
+    person: {datasets:[person], description:'Gerçek kişilerin parite ve fiyat etkisinden arındırılmış net değişimi'},
+    business: {datasets:[business], description:'Tüzel kişilerin parite ve fiyat etkisinden arındırılmış net değişimi'}
+  };
+  const view=views[breakdown];
+  if (breakdown==='split') opts.plugins.tooltip.callbacks.footer=items=>{
+    const net=rows[items[0]?.dataIndex]?.net_toplam;
+    return net==null?'':`Toplam arındırılmış değişim: ${dthMoney(dthScale(net),true)}`;
+  };
+  document.getElementById('dthParityDescription').textContent=view.description+' · Milyar USD';
+  makeChart('dthParityChart','bar',{labels:rows.map(r=>r.label),datasets:view.datasets},opts);
 }
 
 let dthYtdSelection = null;
@@ -593,7 +614,7 @@ function renderDth() {
 
 document.getElementById('rangeSelect').addEventListener('change',renderDth);
 document.getElementById('dthFlowPeriod').addEventListener('change',renderDth);
-document.getElementById('dthParityPeriod').addEventListener('change',()=>{
+for (const id of ['dthParityPeriod','dthParityBreakdown']) document.getElementById(id).addEventListener('change',()=>{
   const data=dthDerived(allDth);
   const count=Number(document.getElementById('rangeSelect').value);
   renderDthParity(count>0?data.slice(-count):data);
