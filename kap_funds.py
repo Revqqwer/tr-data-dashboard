@@ -1056,6 +1056,30 @@ def _reweight(holdings: list, fund_value) -> bool:
     return True
 
 
+_CANON_ISIN = None
+
+
+def _canon_isins() -> dict:
+    """{hisse: asıl ISIN} — geçmiş raporlarda satırların en az yarısında (≥3 kez) geçen ISIN."""
+    global _CANON_ISIN
+    if _CANON_ISIN is None:
+        out = {}
+        try:
+            con = connect()
+            cnt = {}
+            for st, isin, n in con.execute('SELECT stock, isin, COUNT(*) FROM kap_holdings WHERE isin IS NOT NULL GROUP BY stock, isin'):
+                cnt.setdefault(st, []).append((n, isin))
+            con.close()
+            for st, lst in cnt.items():
+                n, isin = max(lst)
+                if n >= 3 and n * 2 >= sum(x for x, _ in lst):
+                    out[st] = isin
+        except Exception:                                  # noqa: BLE001
+            pass
+        _CANON_ISIN = out
+    return _CANON_ISIN
+
+
 _METAL_RE = re.compile(r'KAYD[İIı]\s*\(GR|\(GR\)|\bXA[UG]\b|XAU\d|XAG\d|ALTIN\s+KAYD|G[ÜU]M[ÜU][ŞS]\s+KAYD', re.I)
 
 
@@ -1096,9 +1120,13 @@ def parse_report(pdf_bytes: bytes) -> dict:
         except Exception:                              # noqa: BLE001
             agg = {}
     holdings = []
+    canon = _canon_isins()
     for a in agg.values():
         if a['value'] <= 0 or a['lots'] <= 0:        # satışı tamamlanmış (alış + eksi satış satırı netlenince sıfır)
             continue
+        ci = canon.get(a['stock'])
+        if a['isin'] and a['isin'].startswith('TRY') and ci and ci != a['isin']:
+            continue                                 # başka bir fonun payı ('ALTIN KATILIM FONU' → ALTIN sanılıyordu)
         a['avg_cost'] = a['cost_x_lot'] / a['cost_lots'] if a['cost_lots'] else None
         del a['cost_x_lot'], a['cost_lots']
         holdings.append(a)

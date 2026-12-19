@@ -23,6 +23,21 @@ _FUT_CODES = {'KISA', 'UZUN'}
 _OUTLIER = (0.4, 2.5)                                # ima edilen fiyat / ortanca bu aralık dışındaysa satır bozuk sayılır
 
 
+def _canonical_isins(rows) -> dict:
+    """{hisse: asıl ISIN} — satırların en az yarısında geçen (≥3 kez) ISIN."""
+    from collections import Counter
+    cnt = {}
+    for r in rows:
+        if r[6]:
+            cnt.setdefault(r[2], Counter())[r[6]] += 1
+    out = {}
+    for st, c in cnt.items():
+        isin, n = c.most_common(1)[0]
+        if n >= 3 and n * 2 >= sum(c.values()):
+            out[st] = isin
+    return out
+
+
 def _clean_holdings(con):
     """KAP satırlarını hesaba uygun hale getirir:
     - vadeli işlem (TÜREV 'Kısa/Uzun') satırları hisse sanılmasın diye atılır,
@@ -30,9 +45,13 @@ def _clean_holdings(con):
     - ima ettiği fiyat ortancadan çok sapan satırda (lot sütunu yanlış okunmuş) lot = değer / ortanca yapılır.
     Döner: H {(fon, dönem): {hisse: lot}}, PX {hisse: [(dönem, ortanca fiyat), ... eskiden yeniye]}"""
     raw, vals = [], {}
-    for fc, per, st, l, v, nm in con.execute('SELECT fund_code, period, stock, lots, value, name FROM kap_holdings WHERE lots>0'):
+    rows = con.execute('SELECT fund_code, period, stock, lots, value, name, isin FROM kap_holdings WHERE lots>0').fetchall()
+    canon = _canonical_isins(rows)
+    for fc, per, st, l, v, nm, isin in rows:
         if st in _FUT_CODES or 'VADEL' in (nm or '').upper():
             continue
+        if isin and isin.startswith('TRY') and canon.get(st) and canon[st] != isin:
+            continue                                 # başka bir fonun payı, ad satırındaki kelime yüzünden bu koda yazılmış
         raw.append((fc, per, st, l, v))
         if v and v > 0:
             vals.setdefault((per, st), []).append(v / l)
