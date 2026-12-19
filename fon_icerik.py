@@ -32,8 +32,9 @@ def _canonical_isins(rows) -> dict:
             cnt.setdefault(r[2], Counter())[r[6]] += 1
     out = {}
     for st, c in cnt.items():
-        isin, n = c.most_common(1)[0]
-        if n >= 3 and n * 2 >= sum(c.values()):
+        top = c.most_common(2)
+        isin, n = top[0]
+        if n >= 3 and (len(top) == 1 or n >= 2 * top[1][1]):   # açık ara en sık ISIN
             out[st] = isin
     return out
 
@@ -88,6 +89,8 @@ def _aggregate_moves(con, pairs, per, limit, qq):
     agg = {}
     for fc, (ap, pp) in pairs.items():
         c, p_ = H.get((fc, ap), {}), H.get((fc, pp), {})
+        if not c or not p_:          # raporlardan biri okunamamış (0 satır): her şey 'yeni alım' / 'çıkış' görünmesin
+            continue
         for st in set(c) | set(p_):
             a, b = c.get(st, 0.0), p_.get(st, 0.0)
             x = agg.setdefault(st, [0.0, 0.0, 0, 0, 0, 0, 0])   # cur, prev, new, up, down, exit, hold

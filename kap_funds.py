@@ -1071,8 +1071,9 @@ def _canon_isins() -> dict:
                 cnt.setdefault(st, []).append((n, isin))
             con.close()
             for st, lst in cnt.items():
-                n, isin = max(lst)
-                if n >= 3 and n * 2 >= sum(x for x, _ in lst):
+                lst.sort(reverse=True)
+                n, isin = lst[0]
+                if n >= 3 and (len(lst) == 1 or n >= 2 * lst[1][0]):   # açık ara en sık ISIN
                     out[st] = isin
         except Exception:                                  # noqa: BLE001
             pass
