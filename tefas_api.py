@@ -133,6 +133,30 @@ def leaderboard_categories():
     return jsonify([{"key": k, "label": v["label"]} for k, v in _CATEGORY_PRESETS.items()])
 
 
+_CLOSED_CACHE: dict = {}
+
+
+def _closed_funds(db) -> set:
+    """Kapanmış / işlemi durmuş fonlar: en son işlem gününde TEFAS fiyatı ya da büyüklüğü 0 olanlar
+    (ör. Tera fonları) + 14 günden uzun süredir hiç verisi gelmeyenler (tasfiye/birleşme). Lider tablosunda
+    tasfiye çıkışları 'en çok para çıkan' diye listelenmesin. En son veri gününe göre önbellekli."""
+    last = db.exec(select(func.max(FundDaily.trade_date))).first()
+    if not last:
+        return set()
+    hit = _CLOSED_CACHE.get(last)
+    if hit is not None:
+        return hit
+    dead = set(db.exec(select(FundDaily.code).where(
+        FundDaily.trade_date == last, (FundDaily.price <= 0) | (FundDaily.aum <= 0))).all())  # type: ignore
+    cutoff = last - datetime.timedelta(days=14)
+    for code, mx in db.exec(select(FundDaily.code, func.max(FundDaily.trade_date)).group_by(FundDaily.code)).all():  # type: ignore
+        if mx and mx < cutoff:
+            dead.add(code)
+    _CLOSED_CACHE.clear()
+    _CLOSED_CACHE[last] = dead
+    return dead
+
+
 @tefas_bp.route("/api/leaderboard")
 def leaderboard():
     err = _auth()
@@ -166,7 +190,8 @@ def leaderboard():
             agg_q = agg_q.group_by(FundFlow.code)  # type: ignore
             flow_sum: dict = {code: (total or 0.0) for code, total in db.exec(agg_q).all()}
 
-            sorted_codes = sorted(flow_sum.keys(), key=lambda c: -flow_sum[c])
+            closed = _closed_funds(db)
+            sorted_codes = sorted((c for c in flow_sum if c not in closed), key=lambda c: -flow_sum[c])
             # Kategori filtresi (tek kolon seçimi → skaler döner, tuple değil)
             if cat_categories:
                 cat_codes = set(db.exec(
@@ -238,6 +263,8 @@ def leaderboard():
 
             q = q.order_by(FundFlow.net_flow.desc())  # type: ignore
             rows = db.exec(q).all()
+            closed = _closed_funds(db)
+            rows = [r for r in rows if r.code not in closed]
 
             # Kategori filtresi
             if cat_categories:
