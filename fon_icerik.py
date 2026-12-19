@@ -57,10 +57,22 @@ def _clean_holdings(con):
         if v and v > 0:
             vals.setdefault((per, st), []).append(v / l)
     med = {k: statistics.median(x) for k, x in vals.items()}
+    good = {}                                        # {hisse: [(ay no, ortanca)]} — en az 3 satırlı aylar
+    for (per, st), x in vals.items():
+        if len(x) >= 3:
+            good.setdefault(st, []).append((int(per[:4]) * 12 + int(per[5:]), med[(per, st)]))
+
+    def ref(per, st):                                # o ayın ortancası; satır azsa en yakın güvenilir ayınki
+        g = good.get(st)
+        if not g:
+            return None
+        t = int(per[:4]) * 12 + int(per[5:])
+        return min(g, key=lambda x: abs(x[0] - t))[1]
+
     H = {}
     for fc, per, st, l, v in raw:
-        m = med.get((per, st))
-        if m and v and v > 0 and len(vals[(per, st)]) >= 3 and not (_OUTLIER[0] < (v / l) / m < _OUTLIER[1]):
+        m = ref(per, st)
+        if m and v and v > 0 and not (_OUTLIER[0] < (v / l) / m < _OUTLIER[1]):
             l = v / m
         d = H.setdefault((fc, per), {})
         d[st] = d.get(st, 0.0) + l
