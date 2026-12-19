@@ -2369,9 +2369,11 @@ def odeme_dengesi():
 
 @app.route('/api/konut')
 def konut():
-    rows = query('''SELECT tarih, kfe_tr, kfe_ist, ykfe, yokfe, ykke_tr, ykke_ist,
-                           satis_toplam, satis_ipotekli
-                    FROM konut ORDER BY tarih''')
+    rows = query('''SELECT konut.tarih, kfe_tr, kfe_ist, ykfe, yokfe, ykke_tr, ykke_ist,
+                           satis_toplam, satis_ipotekli, satis_ilk, satis_ikinci, satis_yabanci,
+                           enflasyon.genel AS tufe
+                    FROM konut LEFT JOIN enflasyon ON konut.tarih = enflasyon.tarih
+                    ORDER BY konut.tarih''')
     def r2(v): return round(v, 2) if v is not None else None
     def r0(v): return round(v, 0) if v is not None else None
     return jsonify([{
@@ -2384,7 +2386,20 @@ def konut():
         'ykke_ist':       r2(r['ykke_ist']),
         'satis_toplam':   r0(r['satis_toplam']),
         'satis_ipotekli': r0(r['satis_ipotekli']),
+        'satis_ilk':      r0(r['satis_ilk']),
+        'satis_ikinci':   r0(r['satis_ikinci']),
+        'satis_yabanci':  r0(r['satis_yabanci']),
+        'tufe':          r['tufe'],
     } for r in rows])
+
+
+@app.route('/api/konut/iller')
+def konut_iller():
+    with sqlite3.connect(DB_PATH) as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='konut_il'").fetchone():
+            return jsonify([])
+        rows = conn.execute('SELECT tarih, il, satis FROM konut_il ORDER BY tarih, il').fetchall()
+    return jsonify([{'tarih': fmt(tarih), 'il': il, 'satis': satis} for tarih, il, satis in rows])
 
 
 @app.route('/api/enflasyon')

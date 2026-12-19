@@ -722,3 +722,44 @@ body.sidebar-collapsed .sb-toggle-btn svg { transform: rotate(180deg); }
 .nav-group-items .nav-section-items .nav-item svg { width: 13px; height: 13px; opacity: .7; }
 .nav-group-items .nav-section-items .nav-item:hover { color: var(--sb-text); }
 .nav-group-items .nav-section-items .nav-item.active { color: #6ba3ff; }
+
+/* Konut piyasası */
+.housing-page { padding: 20px 22px 32px; max-width: 1600px; margin: 0 auto; }
+.housing-overview { background: #192a48; color: #f6f8ff; border-radius: 16px; padding: 22px; }
+.housing-overview-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 20px; }
+.housing-eyebrow { font-size: 10px; letter-spacing: 1.5px; color: #9dbbf9; font-weight: 700; margin-bottom: 7px; }
+.housing-overview-header h2 { font-size: clamp(22px, 2.8vw, 32px); letter-spacing: -.8px; line-height: 1.2; }
+.housing-overview-header p { color: #d1def1; font-size: 13px; line-height: 1.6; max-width: 750px; margin-top: 8px; }
+.housing-overview-source { color: #d7e3f7; font-size: 12px; text-align: right; line-height: 1.65; flex-shrink: 0; }
+.housing-overview-source span { color: #9cb1ce; font-size: 11px; }
+.housing-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; }
+.housing-metric { border: 1px solid #3a5070; border-radius: 10px; background: #233653; padding: 12px; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.housing-metric > span { color: #b5c7df; font-size: 11px; line-height: 1.35; }
+.housing-metric strong { font-size: clamp(20px, 2vw, 27px); letter-spacing: -.5px; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.housing-metric small { color: #c3d2e7; font-size: 11px; line-height: 1.45; }
+.housing-metric small[data-direction='up'] { color: #75e1b0; }
+.housing-metric small[data-direction='down'] { color: #ffb6ad; }
+.housing-section-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 26px 0 12px; }
+.housing-section-heading h2 { font-size: 19px; letter-spacing: -.3px; color: var(--text); }
+.housing-section-heading span { color: var(--text-muted); font-size: 12px; }
+.housing-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.housing-chart { min-width: 0; height: 340px; padding: 17px 18px; }
+.housing-chart-wide { grid-column: 1 / -1; height: 380px; }
+.housing-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.housing-card-heading h3 { font-size: 15px; line-height: 1.35; font-weight: 650; color: var(--text); }
+.housing-card-heading p { font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-top: 4px; }
+.housing-province-label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.housing-source { margin-top: 20px; line-height: 1.65; }
+.housing-source a { color: var(--blue); }
+@media (max-width: 1200px) { .housing-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 768px) {
+  .housing-page { padding: 12px 10px 24px; }
+  .housing-overview { padding: 15px; }
+  .housing-overview-source { display: none; }
+  .housing-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .housing-metric strong { font-size: 23px; }
+  .housing-charts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .housing-chart, .housing-chart-wide { grid-column: auto; height: 310px; padding: 14px; }
+  .housing-section-heading { margin-top: 22px; }
+  .housing-section-heading h2 { font-size: 17px; }
+}

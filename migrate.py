@@ -111,7 +111,10 @@ def init_db():
                 ykke_tr        REAL,
                 ykke_ist       REAL,
                 satis_toplam   REAL,
-                satis_ipotekli REAL
+                satis_ipotekli REAL,
+                satis_ilk      REAL,
+                satis_ikinci   REAL,
+                satis_yabanci  REAL
             );
             CREATE TABLE IF NOT EXISTS makro (
                 tarih    TEXT PRIMARY KEY,

@@ -499,9 +499,10 @@
     </div>
     <div class="topbar-actions">
       <select id="rangeSelectKonut" class="range-select">
-        <option value="60">Son 5 Yıl</option>
-        <option value="84">Son 7 Yıl</option>
-        <option value="0" selected>Tüm Veri</option>
+        <option value="36">Son 3 Yıl</option>
+        <option value="60" selected>Son 5 Yıl</option>
+        <option value="120">Son 10 Yıl</option>
+        <option value="0">Tüm Veri</option>
       </select>
       <button class="refresh-btn" id="refreshBtnKonut">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
@@ -1274,77 +1275,44 @@
   </div>
 
   <!-- ══ SAYFA: KONUT ══ -->
-  <div class="grid-stack page-content hidden" id="page-konut">
-
-    <!-- 1: KFE TR + İstanbul YoY -->
-    <div class="grid-stack-item" gs-w="6" gs-h="6" gs-x="0" gs-y="0">
-      <div class="grid-stack-item-content chart-card">
-        <div class="chart-header"><h2>KFE – Türkiye &amp; İstanbul Yıllık Büyüme (%)</h2></div>
-        <div class="chart-wrap" data-canvas="konutKfeYoyChart"><canvas id="konutKfeYoyChart"></canvas></div>
+  <section class="housing-page page-content hidden" id="page-konut">
+    <div class="housing-overview">
+      <div class="housing-overview-header">
+        <div><div class="housing-eyebrow">TÜRKİYE KONUT PİYASASI</div><h2 id="housingPeriod">Aylık görünüm</h2><p id="housingSummary" role="status">Veriler yükleniyor…</p></div>
+        <div class="housing-overview-source">TÜİK · TCMB<br><span>Resmî aylık veriler</span></div>
+      </div>
+      <div class="housing-metrics">
+        <div class="housing-metric"><span>Toplam satış</span><strong id="housing-sales-value">—</strong><small id="housing-sales-detail">—</small></div>
+        <div class="housing-metric"><span>Son 12 ay satış</span><strong id="housing-rolling-value">—</strong><small id="housing-rolling-detail">—</small></div>
+        <div class="housing-metric"><span>İpotekli satış payı</span><strong id="housing-mortgage-value">—</strong><small id="housing-mortgage-detail">—</small></div>
+        <div class="housing-metric"><span>İlk el satış payı</span><strong id="housing-new-value">—</strong><small id="housing-new-detail">—</small></div>
+        <div class="housing-metric"><span>Konut fiyatları · yıllık</span><strong id="housing-price-value">—</strong><small id="housing-price-detail">—</small></div>
+        <div class="housing-metric"><span>Yeni kiracı kirası · yıllık</span><strong id="housing-rent-value">—</strong><small id="housing-rent-detail">—</small></div>
       </div>
     </div>
-
-    <!-- 2: Yeni / Yeni Olmayan KFE YoY -->
-    <div class="grid-stack-item" gs-w="6" gs-h="6" gs-x="6" gs-y="0">
-      <div class="grid-stack-item-content chart-card">
-        <div class="chart-header"><h2>Yeni &amp; Yeni Olmayan Konut FE Yıllık Büyüme (%)</h2></div>
-        <div class="chart-wrap" data-canvas="konutYkfeYoyChart"><canvas id="konutYkfeYoyChart"></canvas></div>
-      </div>
+    <div class="housing-section-heading"><h2>Satış hacmi ve talep</h2><span>TÜİK · Adet ve pay</span></div>
+    <div class="housing-charts">
+      <article class="chart-card housing-chart housing-chart-wide"><div class="housing-card-heading"><div><h3>Aylık konut satışları</h3><p>İlk el ve ikinci el satış adetleri</p></div></div><div class="chart-wrap" data-canvas="konutSalesMixChart"><canvas id="konutSalesMixChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Satışların ana eğilimi</h3><p>Son 12 ayın toplamı · adet</p></div></div><div class="chart-wrap" data-canvas="konutSatis12aChart"><canvas id="konutSatis12aChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Satışların mevsimsel seyri</h3><p>Son üç takvim yılı · aylık satış adedi</p></div></div><div class="chart-wrap" data-canvas="konutSeasonChart"><canvas id="konutSeasonChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Satışların yapısı</h3><p>İpotekli ve ilk el satışların toplam içindeki payı</p></div></div><div class="chart-wrap" data-canvas="konutSatisRasyoChart"><canvas id="konutSatisRasyoChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Yabancı alıcı talebi</h3><p>Yabancılara satış adedi ve toplam içindeki payı</p></div></div><div class="chart-wrap" data-canvas="konutForeignChart"><canvas id="konutForeignChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>İllere göre konut satışları</h3><p>Seçili ayda en fazla satış yapılan 10 il</p></div><label class="housing-province-label"><span>Ay</span><select id="housingProvinceMonth" class="range-select" aria-label="İl satış ayı"></select></label></div><div class="chart-wrap" data-canvas="konutProvinceChart"><canvas id="konutProvinceChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>İl bazında satış eğilimi</h3><p>Aylık satış ve 12 aylık ortalama · adet</p></div><label class="housing-province-label"><span>İl</span><select id="housingProvinceCity" class="range-select" aria-label="Satış eğilimi ili"></select></label></div><div class="chart-wrap" data-canvas="konutProvinceTrendChart"><canvas id="konutProvinceTrendChart"></canvas></div></article>
     </div>
-
-    <!-- 3: YKKE TR + İstanbul YoY -->
-    <div class="grid-stack-item" gs-w="6" gs-h="6" gs-x="0" gs-y="6">
-      <div class="grid-stack-item-content chart-card">
-        <div class="chart-header"><h2>Yeni Kiracı Kira Endeksi Yıllık Büyüme (%)</h2></div>
-        <div class="chart-wrap" data-canvas="konutYkkeYoyChart"><canvas id="konutYkkeYoyChart"></canvas></div>
-      </div>
+    <div class="housing-section-heading"><h2>Fiyatlar ve kira</h2><span>TCMB · TÜİK · Yıllık değişim</span></div>
+    <div class="housing-charts">
+      <article class="chart-card housing-chart housing-chart-wide"><div class="housing-card-heading"><div><h3>Nominal ve reel konut fiyatları</h3><p>Türkiye KFE ve TÜFE ile düzeltilmiş KFE · yıllık %</p></div></div><div class="chart-wrap" data-canvas="konutRealChart"><canvas id="konutRealChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Konut fiyatları: Türkiye ve İstanbul</h3><p>Yıllık fiyat artışı · %</p></div></div><div class="chart-wrap" data-canvas="konutKfeYoyChart"><canvas id="konutKfeYoyChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Yeni ve mevcut konutların fiyatları</h3><p>Yıllık fiyat artışı · %</p></div></div><div class="chart-wrap" data-canvas="konutYkfeYoyChart"><canvas id="konutYkfeYoyChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Yeni kiracı kira artışı</h3><p>Türkiye ve İstanbul · yıllık %</p></div></div><div class="chart-wrap" data-canvas="konutYkkeYoyChart"><canvas id="konutYkkeYoyChart"></canvas></div></article>
+      <article class="chart-card housing-chart"><div class="housing-card-heading"><div><h3>Fiyat ve kira artışı karşılaştırması</h3><p>Türkiye KFE ve yeni kiracı kira endeksi · yıllık %</p></div></div><div class="chart-wrap" data-canvas="konutPriceRentChart"><canvas id="konutPriceRentChart"></canvas></div></article>
     </div>
-
-    <!-- 4: Konut Çarpanı (KFE İst / YKKE İst) -->
-    <div class="grid-stack-item" gs-w="6" gs-h="6" gs-x="6" gs-y="6">
-      <div class="grid-stack-item-content chart-card">
-        <div class="chart-header">
-          <h2>Konut Çarpanı &nbsp;<span style="font-size:11px;font-weight:400;color:var(--text-muted)">KFE İstanbul ÷ YKKE İstanbul</span></h2>
-        </div>
-        <div class="chart-wrap" data-canvas="konutCarpanChart"><canvas id="konutCarpanChart"></canvas></div>
-      </div>
+    <div class="source-note-card housing-source">
+      <div><strong>Kaynaklar</strong> · <a href="https://veriportali.tuik.gov.tr/tr/databrowser/tuik/categories/9/9_4/TR,DF_SATIS_SEKLI_SATIS_DURUMU_V3,1.0" target="_blank" rel="noopener">TÜİK konut satışları</a> · <a href="https://veriportali.tuik.gov.tr/tr/databrowser/tuik/categories/9/9_4/TR,DF_YABANCILARA_SATIS_V3,1.0" target="_blank" rel="noopener">Yabancılara satış</a> · <a href="https://veriportali.tuik.gov.tr/tr/databrowser/tuik/categories/9/9_4/TR,DF_SATIS_SEKLI_DURUMU_ILILCE_V3,1.0" target="_blank" rel="noopener">İl satışları</a> · TCMB EVDS / TÜİK TÜFE.</div>
+      <div>Reel değişim = (1 + nominal yıllık artış) ÷ (1 + yıllık TÜFE artışı) − 1. İpotekli satış payı, ipotekli satışların toplam satışa oranıdır. Yeni kiracı kira endeksi yeni kiralamalardaki fiyat değişimini ölçer. Yıllık karşılaştırmada aynı takvim ayı kullanılır.</div>
     </div>
-
-    <!-- 5: Konut Satışları – Aylık -->
-    <div class="grid-stack-item" gs-w="6" gs-h="6" gs-x="0" gs-y="12">
-      <div class="grid-stack-item-content chart-card">
-        <div class="chart-header"><h2>Konut Satışları – Aylık (adet)</h2></div>
-        <div class="chart-wrap" data-canvas="konutSatisChart"><canvas id="konutSatisChart"></canvas></div>
-      </div>
-    </div>
-
-    <!-- 6: Konut Satışları – 12 Aylık Hareketli Toplam -->
-    <div class="grid-stack-item" gs-w="6" gs-h="6" gs-x="6" gs-y="12">
-      <div class="grid-stack-item-content chart-card">
-        <div class="chart-header"><h2>Konut Satışları – 12 Aylık Hareketli Toplam</h2></div>
-        <div class="chart-wrap" data-canvas="konutSatis12aChart"><canvas id="konutSatis12aChart"></canvas></div>
-      </div>
-    </div>
-
-    <!-- 7: Toplam / İpotekli Rasyo -->
-    <div class="grid-stack-item" gs-w="6" gs-h="6" gs-x="0" gs-y="18">
-      <div class="grid-stack-item-content chart-card">
-        <div class="chart-header"><h2>Toplam Satış / İpotekli Satış Rasyosu</h2></div>
-        <div class="chart-wrap" data-canvas="konutSatisRasyoChart"><canvas id="konutSatisRasyoChart"></canvas></div>
-      </div>
-    </div>
-
-    <!-- Kaynakça -->
-    <div class="grid-stack-item" gs-w="12" gs-h="2" gs-x="0" gs-y="24" gs-no-move="true" gs-no-resize="true">
-      <div class="grid-stack-item-content">
-        <div class="source-note-card">
-          <div><strong>Kaynak:</strong> TCMB EVDS · TÜİK · Aylık yayım &nbsp;·&nbsp; <strong>Seriler:</strong> <code>TP.KFE.TR</code> KFE-TR &nbsp;·&nbsp; <code>TP.KFE.TR10</code> KFE-İst &nbsp;·&nbsp; <code>TP.YKFE.TR</code> Yeni KFE &nbsp;·&nbsp; <code>TP.YOKFEND.TR</code> Y.Olmayan KFE &nbsp;·&nbsp; <code>TP.YKKE.TR</code> Kira-TR &nbsp;·&nbsp; <code>TP.YKKE.TR10</code> Kira-İst &nbsp;·&nbsp; <a href="https://veriportali.tuik.gov.tr/tr/databrowser/tuik/categories/9/9_4/TR,DF_SATIS_SEKLI_SATIS_DURUMU_V3,1.0" target="_blank" rel="noopener">TÜİK Konut Satış İstatistikleri</a> Toplam ve İpotekli Satış</div>
-          <div><strong>Yıllık büyüme:</strong> (Endeks_t / Endeks_{t−12} − 1) × 100 &nbsp;·&nbsp; <strong>Konut Çarpanı:</strong> KFE İstanbul seviyesi ÷ YKKE İstanbul seviyesi — yükselen çarpan konutun kiraya göre pahalılaştığını gösterir &nbsp;·&nbsp; Kira endeksleri 2018'den itibaren mevcuttur</div>
-        </div>
-      </div>
-    </div>
-
-  </div>
+  </section>
 
   <!-- ══ SAYFA: ENFLASYON ══ -->
   <div class="grid-stack page-content hidden" id="page-enflasyon">

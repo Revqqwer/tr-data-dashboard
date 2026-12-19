@@ -58,8 +58,9 @@ except Exception as e:
 
 # ── TÜİK konut satışları ──────────────────────────────────
 try:
-    from konut_satis import update_sales
+    from konut_satis import update_sales, update_provinces
     log.info("TÜİK konut: %d aylık kayıt güncellendi.", update_sales())
+    log.info("TÜİK konut iller: %d kayıt güncellendi.", update_provinces())
 except Exception as e:
     log.exception("TÜİK konut hatası: %s", e)
 

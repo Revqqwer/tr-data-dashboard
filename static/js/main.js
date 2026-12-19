@@ -212,7 +212,7 @@ function switchPage(page) {
   document.querySelectorAll('.page-content').forEach(el => el.classList.add('hidden'));
 
   // GridStack — iframe sayfalarını atla, henüz yoksa init et
-  const _iframePages = ['tefas','kripto','bist','bofa','fon-icerik','bist-endeks-getiri','bist-endeks-karisim','kredili-islem','global','market-briefs','usa-endeks','global-portfoy','funding'];
+  const _iframePages = ['konut','tefas','kripto','bist','bofa','fon-icerik','bist-endeks-getiri','bist-endeks-karisim','kredili-islem','global','market-briefs','usa-endeks','global-portfoy','funding'];
   if (!grids[page] && !_iframePages.includes(page)) {
     grids[page] = GridStack.init({
       column: window.innerWidth <= 768 ? 1 : 12,
@@ -2175,245 +2175,192 @@ document.getElementById('refreshBtnTurizm').addEventListener('click', () => { al
    KONUT
    ════════════════════════════════════════ */
 
+let housingProvinces = [];
+const housingColors = { blue: '#3b82f6', teal: '#0d9488', amber: '#d97706', purple: '#8b5cf6', rose: '#e11d48', slate: '#94a3b8' };
+const housingMonths = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+const housingFullMonths = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const housingPercent = v => v == null ? '—' : '%' + fmtDec(v, 1);
+const housingChange = v => v == null ? '—' : (v > 0 ? '+' : v < 0 ? '-' : '') + '%' + fmtDec(Math.abs(v), 1);
+const housingRatio = (a, b) => a != null && b > 0 ? a / b * 100 : null;
+const housingGrowth = (a, b) => a != null && b > 0 ? (a / b - 1) * 100 : null;
+const housingMonthIndex = date => { const [, m, y] = date.split('-').map(Number); return y * 12 + m - 1; };
+
 async function loadKonut() {
+  const page = document.getElementById('page-konut');
+  page.classList.remove('hidden');
+  document.getElementById('housingSummary').textContent = 'Veriler yükleniyor…';
   try {
     const res = await fetch('/api/konut');
+    if (!res.ok) throw new Error('Konut verisi alınamadı');
     allKonut = await res.json();
-    document.getElementById('page-konut').classList.remove('hidden');
+    if (!Array.isArray(allKonut) || !allKonut.length) throw new Error('Konut verisi boş');
+    try {
+      const provinces = await fetch('/api/konut/iller');
+      housingProvinces = provinces.ok ? await provinces.json() : [];
+      if (!Array.isArray(housingProvinces)) housingProvinces = [];
+    } catch (e) { housingProvinces = []; }
     renderKonut();
-  } catch(e) { console.error('Konut yüklenemedi:', e); }
+    _pageRendered.konut = true;
+  } catch(e) {
+    document.getElementById('housingSummary').textContent = 'Konut verileri yüklenemedi. Yenile ile tekrar deneyin.';
+    console.error('Konut yüklenemedi:', e);
+  }
 }
 
-function getFilteredKonut() {
-  const w = parseInt(document.getElementById('rangeSelectKonut').value);
-  return w > 0 ? allKonut.slice(-w) : allKonut;
+function housingDerivedData(data) {
+  const byMonth = new Map(data.map(row => [housingMonthIndex(row.tarih), row]));
+  return data.map(row => {
+    const month = housingMonthIndex(row.tarih);
+    const prev = byMonth.get(month - 12) || {};
+    const yearSales = Array.from({length: 12}, (_, i) => byMonth.get(month - i)?.satis_toplam);
+    const priceYoy = housingGrowth(row.kfe_tr, prev.kfe_tr);
+    const cpiYoy = housingGrowth(row.tufe, prev.tufe);
+    return {...row,
+      salesYoy: housingGrowth(row.satis_toplam, prev.satis_toplam),
+      rolling: yearSales.every(v => v != null) ? yearSales.reduce((a,b) => a+b, 0) : null,
+      mortgageShare: housingRatio(row.satis_ipotekli, row.satis_toplam),
+      newShare: housingRatio(row.satis_ilk, row.satis_toplam),
+      foreignShare: housingRatio(row.satis_yabanci, row.satis_toplam),
+      priceYoy, cpiYoy,
+      realYoy: priceYoy != null && cpiYoy != null ? ((1 + priceYoy / 100) / (1 + cpiYoy / 100) - 1) * 100 : null,
+      istYoy: housingGrowth(row.kfe_ist, prev.kfe_ist),
+      newPriceYoy: housingGrowth(row.ykfe, prev.ykfe),
+      existingPriceYoy: housingGrowth(row.yokfe, prev.yokfe),
+      rentYoy: housingGrowth(row.ykke_tr, prev.ykke_tr),
+      istRentYoy: housingGrowth(row.ykke_ist, prev.ykke_ist)
+    };
+  });
+}
+
+function housingMetric(id, value, detail, direction = null) {
+  document.getElementById(`housing-${id}-value`).textContent = value;
+  const sub = document.getElementById(`housing-${id}-detail`);
+  sub.textContent = detail;
+  sub.dataset.direction = direction > 0 ? 'up' : direction < 0 ? 'down' : '';
+}
+
+function renderHousingOverview(data) {
+  const latest = key => [...data].reverse().find(row => row[key] != null) || {};
+  const sales = latest('satis_toplam'), rolling = latest('rolling'), price = latest('priceYoy'), rent = latest('rentYoy');
+  const period = row => row.tarih ? monthKey(row.tarih) : 'Veri yok';
+  const samePeriod = row => row.tarih === sales.tarih ? '' : ` · ${period(row)}`;
+  if (sales.tarih) {
+    const [, m, y] = sales.tarih.split('-');
+    document.getElementById('housingPeriod').textContent = `${housingFullMonths[Number(m)-1]} ${y} konut görünümü`;
+    const yoy = sales.salesYoy == null ? 'yıllık değişim hesaplanamıyor' : `yıllık ${housingChange(sales.salesYoy)}`;
+    document.getElementById('housingSummary').textContent = `${fmtRaw(sales.satis_toplam)} konut satıldı, ${yoy}. İpotekli satış payı ${housingPercent(sales.mortgageShare)}, ilk el satış payı ${housingPercent(sales.newShare)}. Yabancılara ${fmtRaw(sales.satis_yabanci)} konut satıldı.`;
+  }
+  const previousRolling = data.find(row => rolling.tarih && housingMonthIndex(row.tarih) === housingMonthIndex(rolling.tarih) - 12);
+  const rollingGrowth = housingGrowth(rolling.rolling, previousRolling?.rolling);
+  housingMetric('sales', fmtRaw(sales.satis_toplam), `Yıllık ${housingChange(sales.salesYoy)}`, sales.salesYoy);
+  housingMetric('rolling', fmtRaw(rolling.rolling), `Yıllık ${housingChange(rollingGrowth)}`, rollingGrowth);
+  housingMetric('mortgage', housingPercent(sales.mortgageShare), `${fmtRaw(sales.satis_ipotekli)} satış`);
+  housingMetric('new', housingPercent(sales.newShare), `${fmtRaw(sales.satis_ilk)} ilk el satış`);
+  housingMetric('price', housingChange(price.priceYoy), `Reel ${housingChange(price.realYoy)}${samePeriod(price)}`, price.realYoy);
+  housingMetric('rent', housingChange(rent.rentYoy), `İstanbul ${housingChange(rent.istRentYoy)}${samePeriod(rent)}`);
+}
+
+function housingDataset(label, data, color, extra = {}) {
+  return {label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: 0,
+    pointHoverRadius: 3, tension: 0.22, spanGaps: false, ...extra};
+}
+
+function housingOptions(unit, extra = {}) {
+  const css = getComputedStyle(document.documentElement);
+  const color = css.getPropertyValue('--text-muted').trim();
+  const grid = css.getPropertyValue('--border').trim();
+  const surface = css.getPropertyValue('--surface').trim();
+  const text = css.getPropertyValue('--text').trim();
+  const formatter = v => unit === '%' ? fmtDec(v, 1) + '%' : fmtRaw(v);
+  return { responsive: true, maintainAspectRatio: false, animation: false,
+    interaction: {mode: 'index', intersect: false},
+    plugins: {legend: {position: 'top', align: 'start', labels: {color: text, boxWidth: 10, usePointStyle: true, font: {size: 11}}},
+      tooltip: {...baseTip, backgroundColor: surface, titleColor: color, bodyColor: text, borderColor: grid,
+        callbacks: {label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y == null ? '—' : formatter(ctx.parsed.y)}`}}},
+    scales: {x: {ticks: {color, maxTicksLimit: 9, maxRotation: 0, font: {size: 10}}, grid: {display: false}},
+      y: {ticks: {color, font: {size: 10}, callback: v => unit === '%' ? v + '%' : v >= 1000000 ? fmtDec(v / 1000000, 1) + ' mn' : v >= 1000 ? fmtDec(v / 1000, 0) + ' bin' : fmtRaw(v)}, grid: {color: grid}}}, ...extra};
+}
+
+function housingLine(id, data, specs, unit = '%') {
+  makeChart(id,'line', {labels: data.map(row => monthKey(row.tarih)), datasets: specs.map(([label,key,color]) => housingDataset(label, data.map(row => row[key]), color))}, housingOptions(unit));
+}
+
+function renderHousingSales(data) {
+  const opts = housingOptions('adet');
+  opts.scales.x.stacked = true; opts.scales.y.stacked = true; opts.scales.y.beginAtZero = true;
+  makeChart('konutSalesMixChart','bar',{labels:data.map(r=>monthKey(r.tarih)),datasets:[
+    housingDataset('İlk el',data.map(r=>r.satis_ilk),housingColors.teal,{borderWidth:0,borderRadius:2}),
+    housingDataset('İkinci el',data.map(r=>r.satis_ikinci),housingColors.blue,{borderWidth:0,borderRadius:2})]},opts);
+  housingLine('konutSatis12aChart',data,[['Son 12 ay','rolling',housingColors.blue]],'adet');
+  housingLine('konutSatisRasyoChart',data,[['İpotekli satış payı','mortgageShare',housingColors.amber],['İlk el satış payı','newShare',housingColors.teal]]);
+  const foreign = housingOptions('adet');
+  foreign.scales.y.beginAtZero = true;
+  foreign.scales.y1 = {position:'right', beginAtZero:true, grid:{drawOnChartArea:false}, ticks:{color:housingColors.amber,callback:v=>v+'%'}};
+  foreign.plugins.tooltip.callbacks.label = ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y == null ? '—' : ctx.dataset.yAxisID === 'y1' ? housingPercent(ctx.parsed.y) : fmtRaw(ctx.parsed.y)}`;
+  makeChart('konutForeignChart','bar',{labels:data.map(r=>monthKey(r.tarih)),datasets:[
+    housingDataset('Yabancılara satış',data.map(r=>r.satis_yabanci),housingColors.blue,{borderWidth:0}),
+    housingDataset('Toplamda payı',data.map(r=>r.foreignShare),housingColors.amber,{type:'line',yAxisID:'y1'})]},foreign);
+}
+
+function renderHousingSeason(data) {
+  const sales = data.filter(r=>r.satis_toplam != null);
+  if (!sales.length) return;
+  const year = Number(sales[sales.length-1].tarih.split('-')[2]);
+  const colors = [housingColors.slate, housingColors.teal, housingColors.blue];
+  const datasets = [year-2,year-1,year].map((y,i)=>housingDataset(String(y),housingMonths.map((_,m)=>sales.find(r=>housingMonthIndex(r.tarih)===y*12+m)?.satis_toplam??null),colors[i],{pointRadius:i===2?2:0,borderWidth:i===2?3:1.5}));
+  makeChart('konutSeasonChart','line',{labels:housingMonths,datasets},housingOptions('adet'));
+}
+
+function renderHousingProvinces() {
+  const select = document.getElementById('housingProvinceMonth');
+  const dates = [...new Set(housingProvinces.map(row=>row.tarih))].sort((a,b)=>housingMonthIndex(b)-housingMonthIndex(a));
+  const previous = select.value;
+  select.replaceChildren(...dates.map(date=>new Option(monthKey(date),date)));
+  if (dates.includes(previous)) select.value = previous;
+  select.disabled = !dates.length;
+  const selected = housingProvinces.filter(row=>row.tarih===select.value).sort((a,b)=>b.satis-a.satis).slice(0,10);
+  const axisColor = getComputedStyle(document.documentElement).getPropertyValue('--text-muted').trim();
+  const opts = housingOptions('adet'); opts.indexAxis = 'y'; opts.plugins.legend.display = false;
+  opts.scales.x = {beginAtZero:true,ticks:{color:axisColor,callback:v=>fmtRaw(v)},grid:{display:false}};
+  opts.scales.y = {ticks:{autoSkip:false,color:axisColor},grid:{display:false}};
+  opts.plugins.tooltip.callbacks.label = ctx=>` ${fmtRaw(ctx.parsed.x)} satış`;
+  makeChart('konutProvinceChart','bar',{labels:selected.map(row=>row.il),datasets:[housingDataset('Satış adedi',selected.map(row=>row.satis),housingColors.blue,{borderWidth:0,borderRadius:4})]},opts);
+}
+
+function renderHousingProvinceTrend() {
+  const select = document.getElementById('housingProvinceCity');
+  const names = [...new Set(housingProvinces.map(row=>row.il))].sort((a,b)=>a.localeCompare(b,'tr'));
+  const previous = select.value || 'İstanbul';
+  select.replaceChildren(...names.map(name=>new Option(name,name)));
+  if (names.includes(previous)) select.value = previous;
+  select.disabled = !names.length;
+  const rows = housingProvinces.filter(row=>row.il===select.value).sort((a,b)=>housingMonthIndex(a.tarih)-housingMonthIndex(b.tarih));
+  const series = rows.map((row,i)=>({...row, average: i >= 11 ? rows.slice(i-11,i+1).reduce((sum,r)=>sum+r.satis,0)/12 : null}));
+  const count = Number(document.getElementById('rangeSelectKonut').value);
+  housingLine('konutProvinceTrendChart',count>0?series.slice(-count):series,[['Aylık satış','satis',housingColors.blue],['12 aylık ortalama','average',housingColors.teal]],'adet');
 }
 
 function renderKonut() {
   if (!allKonut.length) return;
-  renderKonutKfeYoy(allKonut);
-  renderKonutYkfeYoy(allKonut);
-  renderKonutYkkeYoy(allKonut);
-  renderKonutCarpan(allKonut);
-  renderKonutSatis(allKonut);
-  renderKonutSatis12a(allKonut);
-  renderKonutSatisRasyo(allKonut);
-  bindToggleLegends();
+  const data = housingDerivedData(allKonut);
+  const count = Number(document.getElementById('rangeSelectKonut').value);
+  const visible = count > 0 ? data.slice(-count) : data;
+  renderHousingOverview(data);
+  renderHousingSales(visible);
+  renderHousingSeason(data);
+  renderHousingProvinces();
+  renderHousingProvinceTrend();
+  housingLine('konutRealChart',visible,[['Nominal KFE','priceYoy',housingColors.blue],['Reel KFE','realYoy',housingColors.teal],['TÜFE','cpiYoy',housingColors.slate]]);
+  housingLine('konutKfeYoyChart',visible,[['Türkiye','priceYoy',housingColors.blue],['İstanbul','istYoy',housingColors.amber]]);
+  housingLine('konutYkfeYoyChart',visible,[['Yeni konut','newPriceYoy',housingColors.teal],['Mevcut konut','existingPriceYoy',housingColors.purple]]);
+  housingLine('konutYkkeYoyChart',visible,[['Türkiye','rentYoy',housingColors.rose],['İstanbul','istRentYoy',housingColors.amber]]);
+  housingLine('konutPriceRentChart',visible,[['Konut fiyatları','priceYoy',housingColors.blue],['Yeni kiracı kirası','rentYoy',housingColors.rose]]);
 }
 
-/* YoY yardımcı: (val_t / val_{t-12} - 1) × 100 — tüm diziye uygular */
-function konutYoY(arr) {
-  return arr.map((v, i) => {
-    if (i < 12) return null;
-    const prev = arr[i - 12];
-    if (v == null || prev == null || prev === 0) return null;
-    return parseFloat(((v / prev - 1) * 100).toFixed(2));
-  });
-}
-
-/* Ortak küçük grafik seçenekleri */
-function konutChartOpts(tooltip) {
-  return {
-    responsive: true, maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { display: true, position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
-      tooltip: { ...baseTip, callbacks: { label: ctx =>
-        ` ${ctx.dataset.label}: ${ctx.parsed.y != null ? (ctx.parsed.y >= 0 ? '+' : '') + ctx.parsed.y.toFixed(1) + (tooltip || '%') : '—'}`
-      }},
-      annotation: { annotations: { zero: {
-        type: 'line', yMin: 0, yMax: 0,
-        borderColor: 'rgba(0,0,0,0.15)', borderWidth: 1, borderDash: [4, 4]
-      }}}
-    },
-    scales: {
-      x: { ...baseScales.x },
-      y: { ...baseScales.y, ticks: { ...baseScales.y.ticks,
-        callback: v => (tooltip ? v.toFixed(2) : (v >= 0 ? '+' : '') + v.toFixed(0) + '%')
-      }}
-    }
-  };
-}
-
-/* 1 — KFE TR + KFE İstanbul YoY */
-function renderKonutKfeYoy(data) {
-  const labels  = data.map(d => monthKey(d.tarih));
-  const yoyTr   = konutYoY(data.map(d => d.kfe_tr));
-  const yoyIst  = konutYoY(data.map(d => d.kfe_ist));
-  makeChart('konutKfeYoyChart', 'line', {
-    labels,
-    datasets: [
-      { label: 'KFE Türkiye',  data: yoyTr,  borderColor: '#3b7ef8', backgroundColor: 'rgba(59,126,248,0.07)', fill: true,  tension: 0.3, pointRadius: 0, borderWidth: 2 },
-      { label: 'KFE İstanbul', data: yoyIst, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.07)',  fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2 },
-    ]
-  }, konutChartOpts(), [forceLastTickPlugin]);
-}
-
-/* 2 — YKFE + YOKFE YoY */
-function renderKonutYkfeYoy(data) {
-  const labels = data.map(d => monthKey(d.tarih));
-  const yoyY   = konutYoY(data.map(d => d.ykfe));
-  const yoyYo  = konutYoY(data.map(d => d.yokfe));
-  makeChart('konutYkfeYoyChart', 'line', {
-    labels,
-    datasets: [
-      { label: 'Yeni Konut FE',         data: yoyY,  borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.07)', fill: true,  tension: 0.3, pointRadius: 0, borderWidth: 2 },
-      { label: 'Yeni Olmayan Konut FE', data: yoyYo, borderColor: '#a855f7', backgroundColor: 'rgba(168,85,247,0.07)', fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2 },
-    ]
-  }, konutChartOpts(), [forceLastTickPlugin]);
-}
-
-/* 3 — YKKE TR + YKKE İstanbul YoY */
-function renderKonutYkkeYoy(data) {
-  const filtered = data.filter(d => d.ykke_tr != null || d.ykke_ist != null);
-  const labels  = filtered.map(d => monthKey(d.tarih));
-  const yoyTr   = konutYoY(filtered.map(d => d.ykke_tr));
-  const yoyIst  = konutYoY(filtered.map(d => d.ykke_ist));
-  makeChart('konutYkkeYoyChart', 'line', {
-    labels,
-    datasets: [
-      { label: 'Kira Endeksi TR',       data: yoyTr,  borderColor: '#ef4444', backgroundColor: 'rgba(239,68,68,0.07)', fill: true,  tension: 0.3, pointRadius: 0, borderWidth: 2 },
-      { label: 'Kira Endeksi İstanbul', data: yoyIst, borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.07)', fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2 },
-    ]
-  }, konutChartOpts(), [forceLastTickPlugin]);
-}
-
-/* 4 — Konut Çarpanı: KFE İstanbul / YKKE İstanbul */
-function renderKonutCarpan(data) {
-  const filtered = data.filter(d => d.kfe_ist != null && d.ykke_ist != null);
-  const labels   = filtered.map(d => monthKey(d.tarih));
-  const carpan   = filtered.map(d => parseFloat((d.kfe_ist / d.ykke_ist).toFixed(4)));
-  makeChart('konutCarpanChart', 'line', {
-    labels,
-    datasets: [{
-      label: 'KFE İst / YKKE İst',
-      data: carpan,
-      borderColor: '#6366f1',
-      backgroundColor: 'rgba(99,102,241,0.10)',
-      fill: true,
-      tension: 0.3,
-      pointRadius: 0,
-      borderWidth: 2,
-    }]
-  }, {
-    responsive: true, maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: { ...baseTip, callbacks: {
-        label: ctx => ` Çarpan: ${ctx.parsed.y != null ? ctx.parsed.y.toFixed(3) : '—'}`
-      }}
-    },
-    scales: {
-      x: { ...baseScales.x },
-      y: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => v.toFixed(2) } }
-    }
-  }, [forceLastTickPlugin]);
-}
-
-/* 5 — Konut Satışları: Toplam (sol eksen) + İpotekli (sağ eksen) */
-function renderKonutSatis(data) {
-  const filtered = data.filter(d => d.satis_toplam != null || d.satis_ipotekli != null);
-  if (!filtered.length) return;
-  const labels   = filtered.map(d => monthKey(d.tarih));
-  const toplam   = filtered.map(d => d.satis_toplam);
-  const ipotekli = filtered.map(d => d.satis_ipotekli);
-  const fmtK = v => v != null ? Math.round(v).toLocaleString('tr-TR') : '—';
-  makeChart('konutSatisChart', 'line', {
-    labels,
-    datasets: [
-      { label: 'Toplam Satış',   data: toplam,   borderColor: '#3b7ef8', backgroundColor: 'rgba(59,126,248,0.08)', fill: true,  tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y'  },
-      { label: 'İpotekli Satış', data: ipotekli, borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.08)',  fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y1' },
-    ]
-  }, {
-    responsive: true, maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { display: true, position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
-      tooltip: { ...baseTip, callbacks: {
-        label: ctx => ` ${ctx.dataset.label}: ${fmtK(ctx.parsed.y)}`
-      }}
-    },
-    scales: {
-      x: { ...baseScales.x },
-      y:  { type: 'linear', position: 'left',  grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { ...baseScales.y.ticks, callback: v => (v/1000).toFixed(0) + 'K' }, title: { display: true, text: 'Toplam (adet)', font: { size: 10 } } },
-      y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false },     ticks: { ...baseScales.y.ticks, callback: v => (v/1000).toFixed(0) + 'K' }, title: { display: true, text: 'İpotekli (adet)', font: { size: 10 } } },
-    }
-  }, [forceLastTickPlugin]);
-}
-
-/* 6 — Konut Satışları: 12 Aylık Hareketli Toplam */
-function renderKonutSatis12a(data) {
-  const filtered = data.filter(d => d.satis_toplam != null || d.satis_ipotekli != null);
-  if (!filtered.length) return;
-  const labels = filtered.map(d => monthKey(d.tarih));
-  const roll12 = arr => arr.map((_, i) => {
-    if (i < 11) return null;
-    let sum = 0;
-    for (let j = i - 11; j <= i; j++) { if (arr[j] == null) return null; sum += arr[j]; }
-    return Math.round(sum);
-  });
-  const toplam12   = roll12(filtered.map(d => d.satis_toplam));
-  const ipotekli12 = roll12(filtered.map(d => d.satis_ipotekli));
-  const fmtK = v => v != null ? Math.round(v).toLocaleString('tr-TR') : '—';
-  makeChart('konutSatis12aChart', 'line', {
-    labels,
-    datasets: [
-      { label: 'Toplam 12A',   data: toplam12,   borderColor: '#3b7ef8', backgroundColor: 'rgba(59,126,248,0.08)', fill: true,  tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y'  },
-      { label: 'İpotekli 12A', data: ipotekli12, borderColor: '#f97316', backgroundColor: 'rgba(249,115,22,0.08)',  fill: false, tension: 0.3, pointRadius: 0, borderWidth: 2, yAxisID: 'y1' },
-    ]
-  }, {
-    responsive: true, maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { display: true, position: 'top', labels: { boxWidth: 10, font: { size: 11 } } },
-      tooltip: { ...baseTip, callbacks: {
-        label: ctx => ` ${ctx.dataset.label}: ${fmtK(ctx.parsed.y)}`
-      }}
-    },
-    scales: {
-      x: { ...baseScales.x },
-      y:  { type: 'linear', position: 'left',  grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { ...baseScales.y.ticks, callback: v => (v/1000).toFixed(0) + 'K' }, title: { display: true, text: 'Toplam (adet)', font: { size: 10 } } },
-      y1: { type: 'linear', position: 'right', grid: { drawOnChartArea: false },     ticks: { ...baseScales.y.ticks, callback: v => (v/1000).toFixed(0) + 'K' }, title: { display: true, text: 'İpotekli (adet)', font: { size: 10 } } },
-    }
-  }, [forceLastTickPlugin]);
-}
-
-/* 7 — Toplam Satış / İpotekli Satış Rasyosu */
-function renderKonutSatisRasyo(data) {
-  const filtered = data.filter(d => d.satis_toplam != null && d.satis_ipotekli != null && d.satis_ipotekli > 0);
-  if (!filtered.length) return;
-  const labels = filtered.map(d => monthKey(d.tarih));
-  const rasyo  = filtered.map(d => parseFloat((d.satis_toplam / d.satis_ipotekli).toFixed(3)));
-  makeChart('konutSatisRasyoChart', 'line', {
-    labels,
-    datasets: [{
-      label: 'Toplam / İpotekli',
-      data: rasyo,
-      borderColor: '#8b5cf6',
-      backgroundColor: 'rgba(139,92,246,0.08)',
-      fill: true,
-      tension: 0.3,
-      pointRadius: 0,
-      borderWidth: 2,
-    }]
-  }, {
-    responsive: true, maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: { display: false },
-      tooltip: { ...baseTip, callbacks: {
-        label: ctx => ` Rasyo: ${ctx.parsed.y != null ? ctx.parsed.y.toFixed(2) : '—'}x`
-      }}
-    },
-    scales: {
-      x: { ...baseScales.x },
-      y: { ...baseScales.y, ticks: { ...baseScales.y.ticks, callback: v => v.toFixed(1) + 'x' } }
-    }
-  }, [forceLastTickPlugin]);
-}
-
-document.getElementById('refreshBtnKonut').addEventListener('click', () => { allKonut = []; _pageRendered['konut'] = false; loadKonut(); });
+document.getElementById('rangeSelectKonut').addEventListener('change',renderKonut);
+document.getElementById('housingProvinceMonth').addEventListener('change',renderHousingProvinces);
+document.getElementById('housingProvinceCity').addEventListener('change',renderHousingProvinceTrend);
+document.getElementById('refreshBtnKonut').addEventListener('click',()=>{allKonut=[]; _pageRendered.konut=false; loadKonut();});
 
 /* ════════════════════════════════════════
    ENFLASYON
