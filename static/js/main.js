@@ -416,13 +416,43 @@ function renderDthNet(data,visible) {
     housingDataset('Toplam net değişim',rows.map(r=>dthScale(r.net_toplam)),housingColors.amber,{type:'line',stack:'total',pointRadius:1,order:0})]},opts);
 }
 
-function renderDthParity(visible) {
+function aggregateDthParity(visible, months) {
   const rows=visible.filter(r=>r.net_toplam!=null);
+  if (!months) return rows.map(row=>({...row,label:formatDateTR(row.tarih),weeks:1,firstDate:row.tarih,lastDate:row.tarih}));
+  const periods=new Map();
+  for (const row of rows) {
+    const [,month,year]=row.tarih.split('-').map(Number);
+    const period=Math.floor((month-1)/months);
+    const key=`${year}-${period}`;
+    if (!periods.has(key)) {
+      const label=months===1?monthKey(row.tarih):months===3?`${year} Ç${period+1}`:months===6?`${year} ${period===0?'Oca–Haz':'Tem–Ara'}`:String(year);
+      periods.set(key,{label,rows:[]});
+    }
+    periods.get(key).rows.push(row);
+  }
+  return Array.from(periods.values(),group=>({
+    label:group.label,
+    weeks:group.rows.length,
+    firstDate:group.rows[0].tarih,
+    lastDate:group.rows[group.rows.length-1].tarih,
+    net_toplam:dthSum(group.rows.map(row=>row.net_toplam)),
+    parite:dthSum(group.rows.map(row=>row.parite)),
+    stockChange:dthSum(group.rows.map(row=>row.stockChange))
+  }));
+}
+
+function renderDthParity(visible) {
+  const months=Number(document.getElementById('dthParityPeriod').value);
+  const rows=aggregateDthParity(visible,months);
   const opts=dthChartOptions();opts.scales.x.stacked=true;opts.scales.y.stacked=true;
-  makeChart('dthParityChart','bar',{labels:rows.map(r=>formatDateTR(r.tarih)),datasets:[
+  opts.plugins.tooltip.callbacks.afterTitle=items=>{
+    const row=rows[items[0]?.dataIndex];
+    return row&&months?`${formatDateTR(row.firstDate)} – ${formatDateTR(row.lastDate)} · ${row.weeks} hafta`:'';
+  };
+  makeChart('dthParityChart','bar',{labels:rows.map(r=>r.label),datasets:[
     dthBarSeries('Arındırılmış değişim',rows.map(r=>dthScale(r.net_toplam)),housingColors.teal,{stack:'delta'}),
     dthBarSeries('Parite etkisi',rows.map(r=>dthScale(r.parite)),housingColors.purple,{stack:'delta'}),
-    housingDataset('Toplam değişim',rows.map(r=>dthScale(r.stockChange)),housingColors.amber,{type:'line',stack:'total',pointRadius:1})]},opts);
+    housingDataset('Toplam değişim',rows.map(r=>dthScale(r.stockChange)),housingColors.amber,{type:'line',stack:'total',pointRadius:months?3:1,tension:0})]},opts);
 }
 
 function renderDthYtd(data) {
@@ -474,6 +504,11 @@ function renderDth() {
 
 document.getElementById('rangeSelect').addEventListener('change',renderDth);
 document.getElementById('dthFlowPeriod').addEventListener('change',renderDth);
+document.getElementById('dthParityPeriod').addEventListener('change',()=>{
+  const data=dthDerived(allDth);
+  const count=Number(document.getElementById('rangeSelect').value);
+  renderDthParity(count>0?data.slice(-count):data);
+});
 document.getElementById('dthCurrencyWindow').addEventListener('change',()=>renderDthCurrencyFlow(dthDerived(allDth)));
 document.getElementById('refreshBtn').addEventListener('click',()=>{allDth=[];_pageRendered.dth=false;loadDth();});
 
