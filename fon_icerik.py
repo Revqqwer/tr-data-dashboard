@@ -106,13 +106,31 @@ def _price_at(PX, st, per):
     return best
 
 
+def _halted_funds(per: str) -> set:
+    """Seçili ay sonunda TEFAS'ta işlemleri durmuş fonlar (fiyat ya da büyüklük 0 — ör. Tera krizi sonrası THF).
+    Son raporları aylar önceye takılı kalır; o eski hareket her ay 'en çok alınan' olarak tekrar görünmesin."""
+    if not os.path.exists(TEFAS_DB):
+        return set()
+    try:
+        t = sqlite3.connect(f'file:{TEFAS_DB}?mode=ro', uri=True, timeout=30)
+        last = t.execute('SELECT MAX(trade_date) FROM fund_daily WHERE trade_date <= ?', (per + '-31',)).fetchone()[0]
+        out = {r[0] for r in t.execute('SELECT code FROM fund_daily WHERE trade_date=? AND (price<=0 OR aum<=0)', (last,))} if last else set()
+        t.close()
+        return out
+    except sqlite3.Error:
+        return set()
+
+
 def _aggregate_moves(con, pairs, per, limit, qq):
     """pairs {fon: (bu rapor dönemi, önceki rapor dönemi)} → en çok alınan/satılan listeleri."""
     H, PX = _clean_holdings(con)
     R = _clean_holdings.raw
     names = {r['stock']: r['name'] for r in con.execute('SELECT stock, MAX(name) name FROM kap_holdings GROUP BY stock')}
     agg = {}
+    halted = _halted_funds(per)
     for fc, (ap, pp) in pairs.items():
+        if fc in halted:
+            continue
         c, p_ = H.get((fc, ap), {}), H.get((fc, pp), {})
         if not c or not p_:          # raporlardan biri okunamamış (0 satır): her şey 'yeni alım' / 'çıkış' görünmesin
             continue
