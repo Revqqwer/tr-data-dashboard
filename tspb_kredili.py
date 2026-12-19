@@ -117,8 +117,10 @@ def load():
         return None
 
 
-def update(force=False, log=print):
+def update(force=False, log=print, cur_override=None):
     cur, arc, spz = _links()
+    if cur_override:
+        cur = cur_override
     old = load() or {}
     files = [u for u in (arc, cur, spz) if u]
     if not force and old.get('source_files') == files and old.get('rows') and 'xu100_usd' in old['rows'][-1]:
@@ -129,6 +131,26 @@ def update(force=False, log=print):
         if u:
             for r in _parse(requests.get(u, headers=UA, timeout=60).content):
                 by_p[r['p']] = r
+    # TSPB bazen yalnızca birkaç kurumun bildirdiği eksik ayı yayımlıyor (14.12.2026 dosyası: Ağu 5, Eki 3 kurum;
+    # Kasım silinmiş). Kurum sayısı komşu aylara göre çok düşükse o ayı alma; önceki eksiksiz değeri koru.
+    import statistics
+    olds = {r['p']: r for r in (old.get('rows') or [])}
+    def _ok(r, ref):
+        return r.get('firms') and r['firms'] >= 0.6 * ref
+    ref = statistics.median([r['firms'] for r in by_p.values() if r.get('firms')] or [0])
+    for k in list(by_p):
+        if not _ok(by_p[k], ref):
+            if k in olds and _ok(olds[k], ref):
+                log(f"TSPB kredili: {k} eksik ({by_p[k]['firms']} kurum) → önceki veri korundu")
+                by_p[k] = {f: olds[k][f] for f in ('p', 'firms', 'agreements', 'users', 'volume', 'per_user')}
+            else:
+                log(f"TSPB kredili: {k} eksik ({by_p[k]['firms']} kurum) → atlandı")
+                del by_p[k]
+    last_new = max(by_p) if by_p else ''
+    for k, r in olds.items():                      # yeni dosyada kaybolan son aylar (ör. silinen Kasım)
+        if k > last_new and _ok(r, ref):
+            log(f"TSPB kredili: {k} yeni dosyada yok → önceki veri korundu")
+            by_p[k] = {f: r[f] for f in ('p', 'firms', 'agreements', 'users', 'volume', 'per_user')}
     rows = [by_p[k] for k in sorted(by_p)]
     if len(rows) < 12:
         raise RuntimeError(f'TSPB kredili: beklenenden az satır ({len(rows)})')
@@ -155,4 +177,5 @@ def update(force=False, log=print):
 
 
 if __name__ == '__main__':
-    update(force='--force' in sys.argv)
+    _o = [a for a in sys.argv[1:] if a.startswith('http')]
+    update(force='--force' in sys.argv, cur_override=_o[0] if _o else None)
