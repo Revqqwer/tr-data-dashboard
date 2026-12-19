@@ -1375,7 +1375,8 @@ def api_fi_big_moves():
     except ValueError:
         min_pct, min_tl = 10.0, 1e6
     return jsonify(fon_icerik.big_moves(request.args.get('period') or None, min_pct, min_tl,
-                                        request.args.get('cls') or None, request.args.get('q') or None))
+                                        request.args.get('cls') or None, request.args.get('q') or None,
+                                        scope='asof' if request.args.get('scope') == 'asof' else 'monthly'))
 
 
 @app.route('/api/fonicerik/fund')

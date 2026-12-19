@@ -123,6 +123,35 @@ def _halted_funds(per: str) -> set:
         return set()
 
 
+def _pair_lots(H, R, PX, fc, ap, pp):
+    """Bir fonun iki raporu arasında hisse başına (bu lot, önceki lot) — temizlenmiş lotlarla.
+    Raporlardan biri boşsa (okunamamış) None: her şey 'yeni alım' / 'çıkış' görünmesin."""
+    c, p_ = H.get((fc, ap), {}), H.get((fc, pp), {})
+    if not c or not p_:
+        return None
+    rc, rp = R.get((fc, ap), {}), R.get((fc, pp), {})
+    out = {}
+    for st in set(c) | set(p_):
+        a, b = c.get(st, 0.0), p_.get(st, 0.0)
+        ra, rb = rc.get(st), rp.get(st)
+        if ra and rb and ra[0] > 0 and rb[0] > 0 and ra[1] > 0 and rb[1] > 0:
+            k = (ra[1] / ra[0]) / (rb[1] / rb[0])        # iki raporun ima ettiği fiyatların oranı
+            if _OUTLIER[0] < k < _OUTLIER[1]:
+                if ra[2] != rb[2]:
+                    # aynı (tuhaf) birim: biri düzeltildiyse öteki de aynı katsayıyla — sahte alım/satım çıkmasın
+                    if ra[2]:
+                        b = rb[0] * (a / ra[0])
+                    else:
+                        a = ra[0] * (b / rb[0])
+            else:
+                # fonun kendi iki raporu birbirini tutmuyor (lot sütunu bir ayda kaymış): lot yerine değerden
+                pa, pb = _price_at(PX, st, ap), _price_at(PX, st, pp)
+                if pa and pb:
+                    a, b = ra[1] / pa, rb[1] / pb
+        out[st] = (a, b)
+    return out
+
+
 def _aggregate_moves(con, pairs, per, limit, qq):
     """pairs {fon: (bu rapor dönemi, önceki rapor dönemi)} → en çok alınan/satılan listeleri."""
     H, PX = _clean_holdings(con)
@@ -133,27 +162,10 @@ def _aggregate_moves(con, pairs, per, limit, qq):
     for fc, (ap, pp) in pairs.items():
         if fc in halted:
             continue
-        c, p_ = H.get((fc, ap), {}), H.get((fc, pp), {})
-        if not c or not p_:          # raporlardan biri okunamamış (0 satır): her şey 'yeni alım' / 'çıkış' görünmesin
+        pl = _pair_lots(H, R, PX, fc, ap, pp)
+        if not pl:
             continue
-        rc, rp = R.get((fc, ap), {}), R.get((fc, pp), {})
-        for st in set(c) | set(p_):
-            a, b = c.get(st, 0.0), p_.get(st, 0.0)
-            ra, rb = rc.get(st), rp.get(st)
-            if ra and rb and ra[0] > 0 and rb[0] > 0 and ra[1] > 0 and rb[1] > 0:
-                k = (ra[1] / ra[0]) / (rb[1] / rb[0])        # iki raporun ima ettiği fiyatların oranı
-                if _OUTLIER[0] < k < _OUTLIER[1]:
-                    if ra[2] != rb[2]:
-                        # aynı (tuhaf) birim: biri düzeltildiyse öteki de aynı katsayıyla — sahte alım/satım çıkmasın
-                        if ra[2]:
-                            b = rb[0] * (a / ra[0])
-                        else:
-                            a = ra[0] * (b / rb[0])
-                else:
-                    # fonun kendi iki raporu birbirini tutmuyor (lot sütunu bir ayda kaymış): lot yerine değerden
-                    pa, pb = _price_at(PX, st, ap), _price_at(PX, st, pp)
-                    if pa and pb:
-                        a, b = ra[1] / pa, rb[1] / pb
+        for st, (a, b) in pl.items():
             x = agg.setdefault(st, [0.0, 0.0, 0, 0, 0, 0, 0])   # cur, prev, new, up, down, exit, hold
             x[0] += a; x[1] += b
             if a > b and b == 0: x[2] += 1
@@ -573,11 +585,13 @@ def _fund_sizes(con, per: str) -> dict:
 
 
 def big_moves(period: str = None, min_pct: float = 10.0, min_tl: float = 1e6, cls: str = None, q: str = None,
-              limit: int = 300) -> dict:
+              limit: int = 300, scope: str = 'monthly') -> dict:
     """
     Fonlardaki büyük hareketler: bir fonun o ay TEK hissede, fon büyüklüğüne göre eşik üstü alım/satımı.
-    Δ değer = Δ lot × dönem sonu fiyatı (fondaki değer ÷ lot; çıkışta o ay diğer fonlardaki fiyat, yoksa önceki ay).
-    Oran = |Δ değer| ÷ ay sonu fon büyüklüğü (_fund_sizes). Yalnızca iki ayda da raporu olan fonlar.
+    Lotlar 'en çok alınan' hesabıyla aynı temizlikten geçer (vadeli 'Kısa/Uzun' satırları atılır, kaymış lot
+    sütunları düzeltilir, işlemi durmuş / raporu okunamamış fonlar dışarıda). Δ değer = Δ lot × hissenin o ayki
+    fonlar arası ortanca fiyatı. Oran = |Δ değer| ÷ fon büyüklüğü.
+    scope='monthly': iki ayda da raporu olan fonlar; 'asof': seçili ayda raporu olan her fon, kendi önceki raporuyla.
     """
     con = _con()
     if not con:
@@ -588,49 +602,66 @@ def big_moves(period: str = None, min_pct: float = 10.0, min_tl: float = 1e6, cl
         prev = _prev(periods, per) if per else None
         if not per or not prev:
             return {'empty': True, 'periods': periods}
-        # Oran paydası: önceki ay sonu ve bu ay sonu büyüklüğünün büyüğü — ay içinde boşalan / tasfiye olan
-        # fonda (ay sonu büyüklüğü çok küçülmüş) oranlar %80-100'e şişmesin
-        sizes, psizes = _fund_sizes(con, per), _fund_sizes(con, prev)
-        both = [r[0] for r in con.execute(
-            'SELECT a.fund_code FROM kap_reports a JOIN kap_reports b ON a.fund_code=b.fund_code AND b.period=? WHERE a.period=?', (prev, per))]
-        fv = {c: max(sizes.get(c) or 0, psizes.get(c) or 0) for c in both}
-        fv = {c: v for c, v in fv.items() if v}
+        if scope == 'asof':
+            plist = _prev_reports(con)
+            pairs = {}
+            for (fc,) in con.execute('SELECT fund_code FROM kap_reports WHERE period=?', (per,)):
+                pp = _prev_of(plist.get(fc, []), per)
+                if pp and pp >= _month_add(per, -12):
+                    pairs[fc] = pp
+        else:
+            pairs = {r[0]: prev for r in con.execute(
+                'SELECT a.fund_code FROM kap_reports a JOIN kap_reports b ON a.fund_code=b.fund_code AND b.period=? WHERE a.period=?', (prev, per))}
+        halted = _halted_funds(per)
+        pairs = {f: pp for f, pp in pairs.items() if f not in halted}
+        # Oran paydası: önceki rapor ve bu ay sonu büyüklüğünün büyüğü — ay içinde boşalan fonda oranlar şişmesin
+        sizes = _fund_sizes(con, per)
+        psz = {}
+        for pp in set(pairs.values()):
+            psz[pp] = _fund_sizes(con, pp)
         names = {r[0]: r[1] for r in con.execute('SELECT code, name FROM kap_funds')}
         if cls:
-            fv = {c: v for c, v in fv.items() if classify(names.get(c)) == cls}
-        px = {r[0]: r[1] for r in con.execute(
-            'SELECT stock, SUM(value) / SUM(lots) FROM kap_holdings WHERE period=? AND lots > 0 GROUP BY stock', (per,))}
-        rows = con.execute("""
-            SELECT fund_code, stock, MAX(name) name,
-                   SUM(CASE WHEN period=? THEN lots ELSE 0 END) cl, SUM(CASE WHEN period=? THEN lots ELSE 0 END) pl,
-                   SUM(CASE WHEN period=? THEN value ELSE 0 END) cv, SUM(CASE WHEN period=? THEN value ELSE 0 END) pv,
-                   SUM(CASE WHEN period=? THEN weight_pct ELSE 0 END) cw, SUM(CASE WHEN period=? THEN weight_pct ELSE 0 END) pw
-            FROM kap_holdings WHERE period IN (?, ?) GROUP BY fund_code, stock
-        """, (per, prev, per, prev, per, prev, per, prev)).fetchall()
+            pairs = {f: pp for f, pp in pairs.items() if classify(names.get(f)) == cls}
+        H, PX = _clean_holdings(con)
+        R = _clean_holdings.raw
+        snames = _stock_names(con)
+        wt = {}
+        for r in con.execute('SELECT fund_code, period, stock, SUM(weight_pct) w FROM kap_holdings WHERE period IN (%s) GROUP BY fund_code, period, stock'
+                             % ','.join('?' * (len(set(pairs.values())) + 1)), (per, *set(pairs.values()))):
+            wt[(r[0], r[1], r[2])] = r[3]
         qq = (q or '').strip().upper()
-        out = []
-        for r in rows:
-            f = r['fund_code']
-            size = fv.get(f)
-            d = (r['cl'] or 0) - (r['pl'] or 0)
-            if not size or not d:
+        out, compared = [], 0
+        for f, pp in pairs.items():
+            size_p = psz.get(pp, {}).get(f)
+            size = max(sizes.get(f) or 0, size_p or 0)
+            if not size:
                 continue
-            price = (r['cv'] / r['cl']) if r['cl'] else (px.get(r['stock']) or ((r['pv'] / r['pl']) if r['pl'] else None))
-            if not price:
+            pl = _pair_lots(H, R, PX, f, per, pp)
+            if not pl:
                 continue
-            dv = d * price
-            pct = abs(dv) / size * 100
-            if pct < min_pct or abs(dv) < min_tl:
-                continue
-            if qq and qq not in r['stock'] and qq not in f and qq not in (names.get(f) or '').upper():
-                continue
-            out.append({'fund': f, 'fund_name': names.get(f), 'fclass': classify(names.get(f)), 'fund_value': size,
-                        'size_prev': psizes.get(f), 'size_cur': sizes.get(f),
-                        'code': r['stock'], 'name': _stock_names(con).get(r['stock'], r['name']), 'prev_lots': r['pl'], 'lots': r['cl'], 'delta_lots': d,
-                        'price': price, 'delta_value': dv, 'pct': pct, 'prev_weight': r['pw'], 'weight': r['cw'],
-                        'status': 'new' if not r['pl'] else 'exit' if not r['cl'] else 'up' if d > 0 else 'down'})
+            compared += 1
+            for st, (a, b) in pl.items():
+                d = a - b
+                if abs(d) < 1e-6:
+                    continue
+                price = _price_at(PX, st, per)
+                if not price:
+                    continue
+                dv = d * price
+                pct = abs(dv) / size * 100
+                if pct < min_pct or abs(dv) < min_tl:
+                    continue
+                if qq and qq not in st and qq not in f and qq not in (names.get(f) or '').upper() \
+                        and qq not in (snames.get(st) or '').upper():
+                    continue
+                out.append({'fund': f, 'fund_name': names.get(f), 'fclass': classify(names.get(f)), 'fund_value': size,
+                            'size_prev': size_p, 'size_cur': sizes.get(f), 'prev_period': pp,
+                            'code': st, 'name': snames.get(st), 'prev_lots': b, 'lots': a, 'delta_lots': d,
+                            'price': price, 'delta_value': dv, 'pct': pct,
+                            'prev_weight': wt.get((f, pp, st)) or 0, 'weight': wt.get((f, per, st)) or 0,
+                            'status': 'new' if not b else 'exit' if not a else 'up' if d > 0 else 'down'})
         out.sort(key=lambda x: -x['pct'])
-        return {'empty': False, 'period': per, 'prev': prev, 'periods': periods, 'comparable_funds': len(fv),
+        return {'empty': False, 'scope': scope, 'period': per, 'prev': prev, 'periods': periods, 'comparable_funds': compared,
                 'min_pct': min_pct, 'min_tl': min_tl, 'count': len(out),
                 'n_buy': sum(1 for x in out if x['delta_value'] > 0), 'n_sell': sum(1 for x in out if x['delta_value'] < 0),
                 'funds': len({x['fund'] for x in out}), 'moves': out[:limit]}

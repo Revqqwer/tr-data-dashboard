@@ -223,11 +223,11 @@ function setTab(t) {
 // ── Fonlardaki büyük hareketler ─────────────────────────────────────────────
 let BIG = null;
 async function loadBig() {
-  const q = new URLSearchParams({period: $('period').value || '', cls: selCls(), min_pct: $('bigPct').value, min_tl: $('bigMin').value});
+  const q = new URLSearchParams({period: $('period').value || '', cls: selCls(), min_pct: $('bigPct').value, min_tl: $('bigMin').value, scope: selScope()});
   BIG = await api('/api/fonicerik/big-moves?' + q);
   if (BIG.empty) { $('bigStats').innerHTML = ''; $('bigTbl').innerHTML = '<tr><td class="dim">Bu dönem için karşılaştırma yok</td></tr>'; $('bigCount').textContent = ''; return; }
   $('bigStats').innerHTML = `
-    <div class="stat"><div class="lbl">${pname(BIG.prev)} → ${pname(BIG.period)}</div><div class="val">${nf.format(BIG.count)} hareket</div><div class="note">${nf.format(BIG.funds)} fonda · ${nf.format(BIG.comparable_funds)} fon karşılaştırıldı</div></div>
+    <div class="stat"><div class="lbl">${BIG.scope === 'asof' ? pname(BIG.period) + ' raporları, önceki raporlarına göre' : pname(BIG.prev) + ' → ' + pname(BIG.period)}</div><div class="val">${nf.format(BIG.count)} hareket</div><div class="note">${nf.format(BIG.funds)} fonda · ${nf.format(BIG.comparable_funds)} fon karşılaştırıldı</div></div>
     <div class="stat"><div class="lbl">Büyük alım</div><div class="val pos">${nf.format(BIG.n_buy)}</div><div class="note">yeni giriş + artırma</div></div>
     <div class="stat"><div class="lbl">Büyük satım</div><div class="val neg">${nf.format(BIG.n_sell)}</div><div class="note">azaltma + tamamen çıkış</div></div>
     <div class="stat"><div class="lbl">Eşik</div><div class="val">%${BIG.min_pct}</div><div class="note">fon büyüklüğünün · en az ${BIG.min_tl ? tl(BIG.min_tl) + ' TL' : 'tutar sınırı yok'}</div></div>`;
@@ -241,7 +241,7 @@ function renderBig() {
   $('bigTbl').innerHTML = thead('big', [['fund', 'Fon'], ['fund_name', 'Fon adı'], ['fund_value', 'Fon büyüklüğü', 1], ['code', 'Hisse'],
       ['delta_value', 'Δ değer (TL)', 1], ['pct', 'Fona oranı', 1], ['delta_lots', 'Δ lot', 1], ['prev_weight', 'Ağırlık (önce → sonra)', 1], ['status', 'Durum']]) + '<tbody>' +
     (rows.length ? rows.map(m => `<tr><td class="link" data-fund="${m.fund}">${m.fund}</td><td class="nm" title="${esc(m.fund_name)}">${esc(m.fund_name)}</td>
-      <td class="r" title="önceki ay sonu → bu ay sonu">${m.size_prev ? tl(m.size_prev) : '—'} → ${m.size_cur ? tl(m.size_cur) : '—'}</td><td class="link" data-code="${m.code}" title="${esc(m.name)}">${m.code}</td>
+      <td class="r" title="önceki ay sonu → bu ay sonu">${m.size_prev ? tl(m.size_prev) : '—'} → ${m.size_cur ? tl(m.size_cur) : '—'}</td><td class="link" data-code="${m.code}" title="${esc(m.name)}">${m.code}${m.name ? `<div class="snm" style="max-width:170px">${esc(m.name)}</div>` : ''}</td>
       <td class="r ${cls(m.delta_value)}"><b>${tl(m.delta_value, true)}</b></td><td class="r ${cls(m.delta_value)}">%${f2(m.pct)}</td>
       <td class="r">${lot(m.delta_lots, true)}</td><td class="r">%${f2(m.prev_weight)} → %${f2(m.weight)}</td><td>${badge(m.status)}</td></tr>`).join('') :
       '<tr><td colspan="9" class="dim">Bu eşikte hareket yok</td></tr>') + '</tbody>';
