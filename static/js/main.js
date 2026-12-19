@@ -504,17 +504,55 @@ function renderDthParity(visible) {
     housingDataset('Toplam değişim',rows.map(r=>dthScale(r.stockChange)),housingColors.amber,{type:'line',stack:'total',pointRadius:months?3:1,tension:0})]},opts);
 }
 
+let dthYtdSelection = null;
+
 function renderDthYtd(data) {
-  const available=data.filter(row=>row.net_toplam!=null);
-  if(!available.length)return;
-  const year=available[available.length-1].year;
-  const weeks=Array.from({length:53},(_,i)=>i+1);
-  const colors=[housingColors.slate,housingColors.teal,housingColors.blue];
-  const series=[year-2,year-1,year].map((y,i)=>{
-    const byWeek=new Map(available.filter(row=>row.year===y).map(row=>[row.weekOfYear,row.yearToDate]));
-    return housingDataset(String(y),weeks.map(w=>dthScale(byWeek.get(w))),colors[i],{borderWidth:i===2?3:1.5});
+  const available = data.filter(row => row.yearToDate != null);
+  const years = [...new Set(available.map(row => row.year))].sort((a,b) => b-a);
+  const recentYears = years.slice(0,5);
+  const select = document.getElementById('dthYtdYears');
+  if (dthYtdSelection == null) dthYtdSelection = new Set(recentYears);
+  dthYtdSelection = new Set(years.filter(year => dthYtdSelection.has(year)));
+  if (!dthYtdSelection.size) dthYtdSelection = new Set(recentYears);
+
+  select.replaceChildren(new Option(`Yıl ekle / çıkar (${dthYtdSelection.size})`, ''));
+  select.add(new Option('Son 5 yıl', 'recent'));
+  select.add(new Option('Tüm yıllar', 'all'));
+  for (const year of years) {
+    const selected = dthYtdSelection.has(year);
+    const option = new Option(`${selected ? '✓ ' : ''}${year}${selected ? ' · çıkar' : ' · ekle'}`, String(year));
+    option.disabled = selected && dthYtdSelection.size === 1;
+    select.add(option);
+  }
+  select.disabled = !years.length;
+  select.onchange = () => {
+    if (select.value === 'all') dthYtdSelection = new Set(years);
+    else if (select.value === 'recent') dthYtdSelection = new Set(recentYears);
+    else if (select.value) {
+      const year = Number(select.value);
+      if (dthYtdSelection.has(year)) dthYtdSelection.delete(year);
+      else dthYtdSelection.add(year);
+    }
+    renderDthYtd(data);
+  };
+
+  const weeks = Array.from({length:53}, (_,i) => i+1);
+  const colors = ['#3b82f6','#0d9488','#d97706','#8b5cf6','#e11d48','#64748b',
+    '#0284c7','#65a30d','#c2410c','#a21caf','#0891b2','#a16207','#be185d'];
+  const series = years.filter(year => dthYtdSelection.has(year)).map(year => {
+    const byWeek = new Map(available.filter(row => row.year === year).map(row => [row.weekOfYear,row.yearToDate]));
+    const index = years.indexOf(year);
+    return housingDataset(String(year),weeks.map(week => dthScale(byWeek.get(week))),colors[index % colors.length],
+      {borderWidth:index===0?3:1.8,tension:0});
   });
-  makeChart('dthYtdChart','line',{labels:weeks.map(w=>w+'. hf'),datasets:series},dthChartOptions());
+  const opts = dthChartOptions();
+  opts.plugins.legend.onClick = (_,item) => {
+    if (dthYtdSelection.size > 1) {
+      dthYtdSelection.delete(Number(item.text));
+      renderDthYtd(data);
+    }
+  };
+  makeChart('dthYtdChart','line',{labels:weeks.map(week => week+'. hf'),datasets:series},opts);
 }
 
 function renderDthCurrencyFlow(data) {
