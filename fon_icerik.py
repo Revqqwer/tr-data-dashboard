@@ -90,20 +90,21 @@ def _clean_holdings(con):
     _clean_holdings.raw = R
     PX = {}
     for (per, st), m in sorted(med.items()):
-        PX.setdefault(st, []).append((per, m))
+        PX.setdefault(st, []).append((per, m, len(vals[(per, st)])))
     return H, PX
 
 
 def _price_at(PX, st, per):
-    """Hissenin seçili dönemdeki (yoksa en yakın ÖNCEKİ dönemdeki) ortanca fiyatı — fiyatı çöken hissede
-    eski raporun fiyatı kullanılmasın diye her zaman seçili döneme en yakın olan alınır."""
-    best = None
-    for p, m in PX.get(st, ()):
-        if p <= per:
-            best = m
-        else:
-            break
-    return best
+    """Hissenin seçili döneme en yakın (≤) ortanca fiyatı. O ayda 3'ten az satır varsa ortanca tek bir bozuk
+    satırla kayabilir: 2 ay içindeki en yakın güvenilir (≥3 satır) aya düşülür; o da yoksa mevcut değer."""
+    cand = [x for x in PX.get(st, ()) if x[0] <= per]
+    if not cand:
+        return None
+    if cand[-1][2] >= 3:
+        return cand[-1][1]
+    lo = _month_add(per, -2)
+    good = [x for x in cand if x[2] >= 3 and x[0] >= lo]
+    return good[-1][1] if good else cand[-1][1]
 
 
 def _halted_funds(per: str) -> set:
@@ -138,13 +139,20 @@ def _aggregate_moves(con, pairs, per, limit, qq):
         for st in set(c) | set(p_):
             a, b = c.get(st, 0.0), p_.get(st, 0.0)
             ra, rb = rc.get(st), rp.get(st)
-            if ra and rb and ra[2] != rb[2] and ra[0] > 0 and rb[0] > 0 and ra[1] > 0 and rb[1] > 0 \
-                    and _OUTLIER[0] < (ra[1] / ra[0]) / (rb[1] / rb[0]) < _OUTLIER[1]:
-                # iki rapor aynı (tuhaf) birimde: biri düzeltildiyse öteki de aynı katsayıyla — sahte alım/satım çıkmasın
-                if ra[2]:
-                    b = rb[0] * (a / ra[0])
+            if ra and rb and ra[0] > 0 and rb[0] > 0 and ra[1] > 0 and rb[1] > 0:
+                k = (ra[1] / ra[0]) / (rb[1] / rb[0])        # iki raporun ima ettiği fiyatların oranı
+                if _OUTLIER[0] < k < _OUTLIER[1]:
+                    if ra[2] != rb[2]:
+                        # aynı (tuhaf) birim: biri düzeltildiyse öteki de aynı katsayıyla — sahte alım/satım çıkmasın
+                        if ra[2]:
+                            b = rb[0] * (a / ra[0])
+                        else:
+                            a = ra[0] * (b / rb[0])
                 else:
-                    a = ra[0] * (b / rb[0])
+                    # fonun kendi iki raporu birbirini tutmuyor (lot sütunu bir ayda kaymış): lot yerine değerden
+                    pa, pb = _price_at(PX, st, ap), _price_at(PX, st, pp)
+                    if pa and pb:
+                        a, b = ra[1] / pa, rb[1] / pb
             x = agg.setdefault(st, [0.0, 0.0, 0, 0, 0, 0, 0])   # cur, prev, new, up, down, exit, hold
             x[0] += a; x[1] += b
             if a > b and b == 0: x[2] += 1
