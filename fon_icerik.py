@@ -212,6 +212,13 @@ def _stock_names(con) -> dict:
         nm, n = x
         return (not any(ch in nm for ch in '\ufffd\ufffe'), n >= 2, len(nm))
     out = {st: max(c.items(), key=score)[0] for st, c in cnt.items()}
+    # fon sepeti fonlarının taşıdığı diğer fonlar (IDL, CPU, MPF, GMSTR…): raporlarda adı 'AKTİF', 'QNB' gibi
+    # kırpık geliyor — kod bir fonsa KAP'taki tam fon adı
+    for code, fname in con.execute('SELECT code, name FROM kap_funds WHERE name IS NOT NULL'):
+        if code in cnt or code in out:
+            cur = out.get(code) or ''
+            if len(cur) < 20 or 'PORTF' in cur.upper():
+                out[code] = ' '.join(fname.split())
     out.update(_NAME_FIX)
     _NAME_CACHE.update(key=key, map=out)
     return out
@@ -744,12 +751,21 @@ def fund_detail(code: str, period: str = None) -> dict:
         periods = [r['period'] for r in rep]
         per = period if period in periods else periods[0]
         prev = _prev(periods, per)
-        cur = con.execute('SELECT stock, name, lots, value, weight_pct, avg_cost FROM kap_holdings WHERE fund_code=? AND period=? ORDER BY value DESC', (code, per)).fetchall()
+        fut = lambda r: r['stock'] in _FUT_CODES or 'VADEL' in (r['name'] or '').upper()   # vadeli 'Kısa/Uzun' satırı hisse değil
+        cur = [r for r in con.execute('SELECT stock, name, lots, value, weight_pct, avg_cost FROM kap_holdings WHERE fund_code=? AND period=? ORDER BY value DESC',
+                                      (code, per)).fetchall() if not fut(r)]
         pl, pv = {}, {}
         if prev:
             for r in con.execute('SELECT stock, lots, value, name FROM kap_holdings WHERE fund_code=? AND period=?', (code, prev)):
+                if fut(r):
+                    continue
                 pl[r['stock']] = r['lots']
                 pv[r['stock']] = r
+        # Lot değişimi diğer sekmelerle aynı temizlikten (kaymış lot sütunu, birim farkı): {hisse: (bu lot, önceki lot)}
+        H, PX = _clean_holdings(con)
+        pair = _pair_lots(H, _clean_holdings.raw, PX, code, per, prev) if prev else None
+        if pair:
+            pl = {s_: b for s_, (a, b) in pair.items() if b > 0 and s_ in pv}
         # Dönem sonu fiyatı = rapordaki değer / lot. Δ değer = Δ lot × bu fiyat (ay içindeki gerçek işlem
         # fiyatları bilinmediği için yaklaşık). Çıkan hissede fondaki fiyat yok → o ay başka fonlardaki fiyat.
         px = {r[0]: r[1] for r in con.execute(
@@ -757,19 +773,20 @@ def fund_detail(code: str, period: str = None) -> dict:
         holdings = []
         for r in cur:
             p = pl.get(r['stock']) if prev else None
-            d = (r['lots'] - (p or 0)) if prev else None
-            price = (r['value'] / r['lots']) if r['lots'] else px.get(r['stock'])
-            holdings.append({'code': r['stock'], 'name': _stock_names(con).get(r['stock'], r['name']), 'lots': r['lots'], 'value': r['value'], 'weight': r['weight_pct'],
+            lots = pair[r['stock']][0] if pair and r['stock'] in pair and pair[r['stock']][0] > 0 else r['lots']
+            d = (lots - (p or 0)) if prev else None
+            price = _price_at(PX, r['stock'], per) or ((r['value'] / r['lots']) if r['lots'] else px.get(r['stock']))
+            holdings.append({'code': r['stock'], 'name': _stock_names(con).get(r['stock'], r['name']), 'lots': lots, 'value': r['value'], 'weight': r['weight_pct'],
                              'avg_cost': r['avg_cost'], 'prev_lots': p if prev else None, 'price': price,
                              'delta_lots': d, 'delta_value': (d * price) if d is not None and price else None,
-                             'status': None if not prev else ('new' if not p else ('up' if r['lots'] > p else ('down' if r['lots'] < p else 'same')))})
+                             'status': None if not prev else ('new' if not p else ('up' if d > 1e-6 else ('down' if d < -1e-6 else 'same')))})
         exited = []
         if prev:
             cs = {r['stock'] for r in cur}
             for s, l in pl.items():
                 if s not in cs:
                     o = pv[s]
-                    price = px.get(s) or ((o['value'] / l) if l else None)
+                    price = _price_at(PX, s, per) or px.get(s) or ((o['value'] / l) if l else None)
                     exited.append({'code': s, 'name': _stock_names(con).get(s, o['name']), 'prev_lots': l, 'prev_value': o['value'], 'price': price,
                                    'delta_value': -l * price if price else None})
         weights = {}
