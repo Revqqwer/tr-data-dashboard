@@ -576,6 +576,28 @@ function renderDthYtd(data) {
   makeChart('dthYtdChart','line',{labels:weeks.map(week => week+'. hf'),datasets:series},opts);
 }
 
+function renderDthCumulative(visible) {
+  const rows=dthChartRange(visible,['net_bireysel','net_tuzel']);
+  const description=document.getElementById('dthCumulativePeriod');
+  const cumulative=field=>{
+    if (!rows.length) return [];
+    let total=0;
+    return [0,...rows.map((row,index)=>{
+      if (index && row.week!==rows[index-1].week+1) total=null;
+      total=dthSum([total,row[field]]);
+      return dthScale(total);
+    })];
+  };
+  const labels=rows.length?['Başlangıç',...rows.map(row=>formatDateTR(row.tarih))]:[];
+  description.textContent=rows.length
+    ? `Seçili dönemin başlangıcından itibaren arındırılmış net değişim · ${formatDateTR(rows[0].tarih)} – ${formatDateTR(rows[rows.length-1].tarih)} · Milyar USD`
+    : 'Seçili dönemde arındırılmış veri bulunmuyor · Milyar USD';
+  makeChart('dthCumulativeChart','line',{labels,datasets:[
+    housingDataset('Gerçek kişiler',cumulative('net_bireysel'),housingColors.teal,{tension:0}),
+    housingDataset('Tüzel kişiler',cumulative('net_tuzel'),housingColors.blue,{tension:0})
+  ]},dthChartOptions());
+}
+
 function renderDthCurrencyFlow(data) {
   const latest=[...data].reverse().find(r=>r.net_toplam!=null);
   const window=Number(document.getElementById('dthCurrencyWindow').value);
@@ -606,6 +628,7 @@ function renderDth() {
   renderDthOverview(data);
   renderDthNet(data,visible);
   renderDthParity(visible);
+  renderDthCumulative(visible);
   dthLine('dthRollingChart',visible,[['4 hafta','rolling4',housingColors.blue],['13 hafta','rolling13',housingColors.teal],['52 hafta','rolling52',housingColors.purple]]);
   renderDthYtd(data);
   renderDthCurrencyFlow(data);
