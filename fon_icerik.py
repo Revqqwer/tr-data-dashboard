@@ -178,7 +178,7 @@ def _aggregate_moves(con, pairs, per, limit, qq):
 
 
 _JUNK_NAME = re.compile(r'V[İI]OP|TEM[İI]NAT|\bTEM\.|LBMA|XAU|XAG|KAYD[İI]|\(GR\)|^\W', re.I)
-_NAME_FIX = {'ALTIN': 'Darphane Altın Sertifikası'}
+_NAME_FIX = {'ALTIN': 'Darphane Altın Sertifikası', 'ISGLK': 'İş Portföy Altın Katılım Borsa Yatırım Fonu'}
 _NAME_CACHE = {'key': None, 'map': {}}
 
 
