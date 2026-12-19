@@ -851,6 +851,12 @@ if __name__ == '__main__':
     print('=' * 50)
     update_usdtry()
     update_dth()
+    try:
+        from dth_detail import update_detail
+        flows, stocks = update_detail(DB_PATH)
+        print(f'  TCMB DTH detay: {flows} akım, {stocks} stok kaydı güncellendi.')
+    except Exception as exc:
+        print(f'  DTH detay hatası: {exc}')
     update_menkul()
     update_credit()
     update_credit_detail()

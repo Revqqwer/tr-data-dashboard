@@ -2254,13 +2254,17 @@ def admin_portfolio_close_position(secret):
 
 @app.route('/api/dth')
 def dth():
-    rows = query('SELECT tarih, bireysel, tuzel, toplam FROM dth ORDER BY tarih')
-    return jsonify([{
-        'tarih':    fmt(r['tarih']),
-        'bireysel': round(r['bireysel'], 3) if r['bireysel'] is not None else None,
-        'tuzel':    round(r['tuzel'],    3) if r['tuzel']    is not None else None,
-        'toplam':   round(r['toplam'],   3) if r['toplam']   is not None else None,
-    } for r in rows])
+    from dth_detail import DETAIL_FIELDS, init_detail
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.row_factory = sqlite3.Row
+        init_detail(conn)
+        fields = ', '.join(f'x.{field}' for field in DETAIL_FIELDS)
+        rows = conn.execute(f'''WITH dates AS (SELECT tarih FROM dth UNION SELECT tarih FROM dth_detail)
+            SELECT dates.tarih, d.bireysel, d.tuzel, d.toplam, {fields}
+            FROM dates LEFT JOIN dth d USING(tarih) LEFT JOIN dth_detail x USING(tarih)
+            ORDER BY dates.tarih''').fetchall()
+    return jsonify([{'tarih': fmt(row['tarih']), **{field: round(row[field], 3) if row[field] is not None else None
+        for field in ('bireysel', 'tuzel', 'toplam', *DETAIL_FIELDS)}} for row in rows])
 
 
 @app.route('/api/menkul')

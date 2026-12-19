@@ -739,6 +739,7 @@ body.sidebar-collapsed .sb-toggle-btn svg { transform: rotate(180deg); }
 .housing-metric small { color: #c3d2e7; font-size: 11px; line-height: 1.45; }
 .housing-metric small[data-direction='up'] { color: #75e1b0; }
 .housing-metric small[data-direction='down'] { color: #ffb6ad; }
+#page-dth .housing-metric strong { font-size: clamp(17px, 1.65vw, 24px); }
 .housing-section-heading { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 26px 0 12px; }
 .housing-section-heading h2 { font-size: 19px; letter-spacing: -.3px; color: var(--text); }
 .housing-section-heading span { color: var(--text-muted); font-size: 12px; }
