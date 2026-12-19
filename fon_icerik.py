@@ -62,12 +62,13 @@ def _clean_holdings(con):
         if len(x) >= 3:
             good.setdefault(st, []).append((int(per[:4]) * 12 + int(per[5:]), med[(per, st)]))
 
-    def ref(per, st):                                # o ayın ortancası; satır azsa en yakın güvenilir ayınki
+    def ref(per, st):                                # o ayın ortancası; satır azsa ±1 aydaki güvenilir ortanca
         g = good.get(st)
         if not g:
             return None
         t = int(per[:4]) * 12 + int(per[5:])
-        return min(g, key=lambda x: abs(x[0] - t))[1]
+        d, m = min(((abs(x[0] - t), x[1]) for x in g), key=lambda x: x[0])
+        return m if d <= 1 else None             # yalnızca ±1 ay: fiyatı aylar içinde katlanan hissede yanlış düzeltme olmasın
 
     H = {}
     for fc, per, st, l, v in raw:
