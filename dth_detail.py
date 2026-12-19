@@ -54,9 +54,11 @@ ARCHIVE_TL = {
 def fetch_archive_group(groups, prefix, key):
     codes = {code: prefix + code for group in groups.values() for code in group}
     raw = fetch_weekly(codes, ARCHIVE_START, STOCK_START - timedelta(days=1), key)
+    # EVDS can return the last weekly observation beyond the requested end date.
+    first, cutoff = ARCHIVE_START.isoformat(), STOCK_START.isoformat()
     return {day: {field: sum(values[code] for code in group)
                   for field, group in groups.items() if all(code in values for code in group)}
-            for day, values in raw.items()}
+            for day, values in raw.items() if first <= day < cutoff}
 
 
 def fetch_archive_stocks(key):
