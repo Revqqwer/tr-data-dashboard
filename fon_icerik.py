@@ -40,6 +40,31 @@ def _canonical_isins(rows) -> dict:
     return out
 
 
+def _isin_owner(rows) -> dict:
+    """{TRY… ISIN (fon payı): onu taşıyan asıl kod} — aynı ISIN birden çok koda yazılmışsa açık ara en sık kod.
+    'TEB … ALTIN FONU' gibi ad satırları yüzünden bir fon payı ALTIN/GMSTR koduna yazılabiliyor."""
+    from collections import Counter
+    cnt = {}
+    for r in rows:
+        if r[6] and r[6].startswith('TRY'):
+            cnt.setdefault(r[6], Counter())[r[2]] += 1
+    out = {}
+    for isin, c in cnt.items():
+        top = c.most_common(2)
+        if len(top) > 1 and top[0][1] >= 2 * top[1][1]:
+            out[isin] = top[0][0]
+    return out
+
+
+def _misfiled(st, isin, canon, owner) -> bool:
+    """Satır başka bir fonun payı mı (ad satırındaki kelime yüzünden yanlış koda yazılmış)?"""
+    if not isin or not isin.startswith('TRY'):
+        return False
+    if canon.get(st) and canon[st] != isin:
+        return True
+    return bool(owner.get(isin)) and owner[isin] != st
+
+
 def _clean_holdings(con):
     """KAP satırlarını hesaba uygun hale getirir:
     - vadeli işlem (TÜREV 'Kısa/Uzun') satırları hisse sanılmasın diye atılır,
@@ -48,11 +73,12 @@ def _clean_holdings(con):
     Döner: H {(fon, dönem): {hisse: lot}}, PX {hisse: [(dönem, ortanca fiyat), ... eskiden yeniye]}"""
     raw, vals = [], {}
     rows = con.execute('SELECT fund_code, period, stock, lots, value, name, isin FROM kap_holdings WHERE lots>0').fetchall()
-    canon = _canonical_isins(rows)
+    canon, owner = _canonical_isins(rows), _isin_owner(rows)
+    _clean_holdings.misfiled = lambda st, isin: _misfiled(st, isin, canon, owner)
     for fc, per, st, l, v, nm, isin in rows:
         if st in _FUT_CODES or 'VADEL' in (nm or '').upper():
             continue
-        if isin and isin.startswith('TRY') and canon.get(st) and canon[st] != isin:
+        if _misfiled(st, isin, canon, owner):
             continue                                 # başka bir fonun payı, ad satırındaki kelime yüzünden bu koda yazılmış
         raw.append((fc, per, st, l, v))
         if v and v > 0:
@@ -751,18 +777,20 @@ def fund_detail(code: str, period: str = None) -> dict:
         periods = [r['period'] for r in rep]
         per = period if period in periods else periods[0]
         prev = _prev(periods, per)
-        fut = lambda r: r['stock'] in _FUT_CODES or 'VADEL' in (r['name'] or '').upper()   # vadeli 'Kısa/Uzun' satırı hisse değil
-        cur = [r for r in con.execute('SELECT stock, name, lots, value, weight_pct, avg_cost FROM kap_holdings WHERE fund_code=? AND period=? ORDER BY value DESC',
+        H, PX = _clean_holdings(con)
+        mis = _clean_holdings.misfiled
+        # vadeli 'Kısa/Uzun' satırı hisse değil; başka fonun payı yanlış koda yazılmışsa o da değil
+        fut = lambda r: r['stock'] in _FUT_CODES or 'VADEL' in (r['name'] or '').upper() or mis(r['stock'], r['isin'])
+        cur = [r for r in con.execute('SELECT stock, name, isin, lots, value, weight_pct, avg_cost FROM kap_holdings WHERE fund_code=? AND period=? ORDER BY value DESC',
                                       (code, per)).fetchall() if not fut(r)]
         pl, pv = {}, {}
         if prev:
-            for r in con.execute('SELECT stock, lots, value, name FROM kap_holdings WHERE fund_code=? AND period=?', (code, prev)):
+            for r in con.execute('SELECT stock, isin, lots, value, name FROM kap_holdings WHERE fund_code=? AND period=?', (code, prev)):
                 if fut(r):
                     continue
                 pl[r['stock']] = r['lots']
                 pv[r['stock']] = r
         # Lot değişimi diğer sekmelerle aynı temizlikten (kaymış lot sütunu, birim farkı): {hisse: (bu lot, önceki lot)}
-        H, PX = _clean_holdings(con)
         pair = _pair_lots(H, _clean_holdings.raw, PX, code, per, prev) if prev else None
         if pair:
             pl = {s_: b for s_, (a, b) in pair.items() if b > 0 and s_ in pv}
