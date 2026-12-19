@@ -271,6 +271,24 @@ def upsert_daily(session: Session, rows: list[dict], fund_type: str):
     session.commit()
 
 
+def _net_flow(prev, today) -> float:
+    """Günlük net para akışı = Δ pay sayısı × bugünkü fiyat.
+
+    TEFAS'ın pay sayısı bazı günler hatalı/0 gelebiliyor (fon kapanırken, yeniden açılırken, veri kesintisinde).
+    O zaman pay bazlı akış fon büyüklüğüyle çelişir (ör. 2 mn TL'lik fonda −7,9 mr TL 'çıkış'). Normalde
+    büyüklük = pay × fiyat olduğundan büyüklük bazlı akış (bugünkü büyüklük − dünkü büyüklük × fiyat getirisi)
+    pay bazlıyla aynıdır; ikisi fonun büyüklüğünün %30'undan fazla ayrışıyorsa büyüklük bazlı olan kullanılır
+    (o da büyüklüğü aşıyorsa — fiyat verisi de bozuk — yalın büyüklük farkı)."""
+    nf = (today.shares - prev.shares) * today.price
+    if today.aum is not None and prev.aum is not None and prev.price and prev.price > 0 and today.price > 0:
+        alt = today.aum - prev.aum * (today.price / prev.price)
+        base = max(abs(prev.aum), abs(today.aum))
+        if base > 0 and (prev.shares <= 0 or abs(nf - alt) > 0.3 * base):
+            # fiyat da bozuksa getiri düzeltmesi de şişer: o zaman yalın büyüklük farkı
+            return alt if abs(alt) <= 1.2 * base else today.aum - prev.aum
+    return nf
+
+
 def compute_flows(session: Session, target_date: datetime.date):
     prev_date = _prev_available_date(session, target_date)
     if prev_date is None:
@@ -297,7 +315,7 @@ def compute_flows(session: Session, target_date: datetime.date):
 
         if today.shares is not None and today.price is not None:
             if prev and prev.shares is not None:
-                net_flow = (today.shares - prev.shares) * today.price
+                net_flow = _net_flow(prev, today)
                 if prev.aum and prev.aum != 0:
                     flow_pct = (net_flow / prev.aum) * 100
 
