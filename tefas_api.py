@@ -134,12 +134,43 @@ def leaderboard_categories():
 
 
 _CLOSED_CACHE: dict = {}
+_CLOSED_FILE = _Path(__file__).parent / "data" / "closed_funds.json"
+_CLOSED_BUSY: dict = {}
+
+
+def _compute_closed(last) -> set:
+    """Ağır kısım (~10 sn): son 1 yılda verisi olup son 14 günde hiç olmayan fonlar (tasfiye/birleşme)."""
+    with Session(engine) as db:
+        cutoff = last - datetime.timedelta(days=14)
+        recent = set(db.exec(select(FundDaily.code).where(FundDaily.trade_date > cutoff).distinct()).all())  # type: ignore
+        year = set(db.exec(select(FundDaily.code).where(
+            FundDaily.trade_date > last - datetime.timedelta(days=365), FundDaily.trade_date <= cutoff).distinct()).all())  # type: ignore
+    return year - recent
+
+
+def _refresh_closed_bg(last):
+    """Veri kesilen fon listesini arka planda yeniler ve dosyaya yazar — web isteği beklemez."""
+    import threading
+    if _CLOSED_BUSY.get(last):
+        return
+    _CLOSED_BUSY[last] = True
+
+    def run():
+        try:
+            stale = _compute_closed(last)
+            _CLOSED_FILE.write_text(_json.dumps({"date": last.isoformat(), "stale": sorted(stale)}), encoding="utf-8")
+        except Exception:
+            pass
+        finally:
+            _CLOSED_BUSY.pop(last, None)
+    threading.Thread(target=run, daemon=True).start()
 
 
 def _closed_funds(db) -> set:
     """Kapanmış / işlemi durmuş fonlar: en son işlem gününde TEFAS fiyatı ya da büyüklüğü 0 olanlar
-    (ör. Tera fonları) + 14 günden uzun süredir hiç verisi gelmeyenler (tasfiye/birleşme). Lider tablosunda
-    tasfiye çıkışları 'en çok para çıkan' diye listelenmesin. En son veri gününe göre önbellekli."""
+    (ör. Tera fonları; hızlı sorgu) + son 1 yılda verisi olup 14 günden uzun süredir hiç verisi gelmeyenler
+    (data/closed_funds.json — eskiyse arka planda yenilenir, bu arada önceki liste kullanılır).
+    Lider tablosunda tasfiye çıkışları 'en çok para çıkan' diye listelenmesin."""
     last = db.exec(select(func.max(FundDaily.trade_date))).first()
     if not last:
         return set()
@@ -148,16 +179,19 @@ def _closed_funds(db) -> set:
         return hit
     dead = set(db.exec(select(FundDaily.code).where(
         FundDaily.trade_date == last, (FundDaily.price <= 0) | (FundDaily.aum <= 0)).distinct()).all())  # type: ignore
-    # Veri kesilenler: son 1 yılda verisi olup son 14 günde hiç olmayanlar (tarih indeksiyle aralık taraması —
-    # tüm tabloda GROUP BY ~18 sn sürüyordu)
-    cutoff = last - datetime.timedelta(days=14)
-    recent = set(db.exec(select(FundDaily.code).where(FundDaily.trade_date > cutoff).distinct()).all())  # type: ignore
-    year = set(db.exec(select(FundDaily.code).where(
-        FundDaily.trade_date > last - datetime.timedelta(days=365), FundDaily.trade_date <= cutoff).distinct()).all())  # type: ignore
-    dead |= (year - recent)
-    _CLOSED_CACHE.clear()
-    _CLOSED_CACHE[last] = dead
-    return dead
+    stale, fresh = set(), False
+    try:
+        d = _json.loads(_CLOSED_FILE.read_text(encoding="utf-8"))
+        stale, fresh = set(d.get("stale", [])), d.get("date") == last.isoformat()
+    except Exception:
+        pass
+    if not fresh:
+        _refresh_closed_bg(last)
+    out = dead | stale
+    if fresh:
+        _CLOSED_CACHE.clear()
+        _CLOSED_CACHE[last] = out
+    return out
 
 
 @tefas_bp.route("/api/leaderboard")
