@@ -7,6 +7,7 @@ Aylık değişim hesabı yalnızca HER İKİ dönemde de raporu olan fonlar üze
 """
 import os
 import sqlite3
+import statistics
 
 try:
     from kap_funds import classify
@@ -16,6 +17,81 @@ except Exception:                                    # noqa: BLE001
 
 _ROOT = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(_ROOT, 'data', 'kap_fund_holdings.db')
+
+
+_FUT_CODES = {'KISA', 'UZUN'}
+_OUTLIER = (0.4, 2.5)                                # ima edilen fiyat / ortanca bu aralık dışındaysa satır bozuk sayılır
+
+
+def _clean_holdings(con):
+    """KAP satırlarını hesaba uygun hale getirir:
+    - vadeli işlem (TÜREV 'Kısa/Uzun') satırları hisse sanılmasın diye atılır,
+    - bir hissenin o dönemki fonlar arası ORTANCA fiyatı (değer/lot) hesaplanır,
+    - ima ettiği fiyat ortancadan çok sapan satırda (lot sütunu yanlış okunmuş) lot = değer / ortanca yapılır.
+    Döner: H {(fon, dönem): {hisse: lot}}, PX {hisse: [(dönem, ortanca fiyat), ... eskiden yeniye]}"""
+    raw, vals = [], {}
+    for fc, per, st, l, v, nm in con.execute('SELECT fund_code, period, stock, lots, value, name FROM kap_holdings WHERE lots>0'):
+        if st in _FUT_CODES or 'VADEL' in (nm or '').upper():
+            continue
+        raw.append((fc, per, st, l, v))
+        if v and v > 0:
+            vals.setdefault((per, st), []).append(v / l)
+    med = {k: statistics.median(x) for k, x in vals.items()}
+    H = {}
+    for fc, per, st, l, v in raw:
+        m = med.get((per, st))
+        if m and v and v > 0 and len(vals[(per, st)]) >= 3 and not (_OUTLIER[0] < (v / l) / m < _OUTLIER[1]):
+            l = v / m
+        d = H.setdefault((fc, per), {})
+        d[st] = d.get(st, 0.0) + l
+    PX = {}
+    for (per, st), m in sorted(med.items()):
+        PX.setdefault(st, []).append((per, m))
+    return H, PX
+
+
+def _price_at(PX, st, per):
+    """Hissenin seçili dönemdeki (yoksa en yakın ÖNCEKİ dönemdeki) ortanca fiyatı — fiyatı çöken hissede
+    eski raporun fiyatı kullanılmasın diye her zaman seçili döneme en yakın olan alınır."""
+    best = None
+    for p, m in PX.get(st, ()):
+        if p <= per:
+            best = m
+        else:
+            break
+    return best
+
+
+def _aggregate_moves(con, pairs, per, limit, qq):
+    """pairs {fon: (bu rapor dönemi, önceki rapor dönemi)} → en çok alınan/satılan listeleri."""
+    H, PX = _clean_holdings(con)
+    names = {r['stock']: r['name'] for r in con.execute('SELECT stock, MAX(name) name FROM kap_holdings GROUP BY stock')}
+    agg = {}
+    for fc, (ap, pp) in pairs.items():
+        c, p_ = H.get((fc, ap), {}), H.get((fc, pp), {})
+        for st in set(c) | set(p_):
+            a, b = c.get(st, 0.0), p_.get(st, 0.0)
+            x = agg.setdefault(st, [0.0, 0.0, 0, 0, 0, 0, 0])   # cur, prev, new, up, down, exit, hold
+            x[0] += a; x[1] += b
+            if a > b and b == 0: x[2] += 1
+            elif a > b: x[3] += 1
+            elif a < b and a > 0: x[4] += 1
+            elif a == 0 and b > 0: x[5] += 1
+            if a > 0: x[6] += 1
+    out = []
+    for st, (cl, pl, nn, nu, nd, ne, nh) in agg.items():
+        if qq and qq not in st and qq not in (names.get(st) or '').upper():
+            continue
+        px = _price_at(PX, st, per)
+        if not px:
+            continue
+        d = cl - pl
+        out.append({'code': st, 'name': names.get(st), 'cur_lots': cl, 'prev_lots': pl, 'd_lots': d, 'd_tl': d * px, 'price': px,
+                    'n_new': nn, 'n_up': nu, 'n_down': nd, 'n_exit': ne, 'n_hold': nh})
+    bought = sorted([x for x in out if x['d_tl'] > 0], key=lambda x: -x['d_tl'])[:limit]
+    sold = sorted([x for x in out if x['d_tl'] < 0], key=lambda x: x['d_tl'])[:limit]
+    return {'total_buy': sum(x['d_tl'] for x in out if x['d_tl'] > 0), 'total_sell': sum(x['d_tl'] for x in out if x['d_tl'] < 0),
+            'bought': bought, 'sold': sold}
 
 
 def _con():
@@ -121,52 +197,14 @@ def _top_moves_asof(period, limit, cls, q):
                 pairs[fc] = (ap, pp)
         if not pairs:
             return {'empty': True, 'periods': periods}
-        need = {(fc, ap) for fc, (ap, pp) in pairs.items()} | {(fc, pp) for fc, (ap, pp) in pairs.items()}
-        cur, prv, price = {}, {}, {}
-        for r in con.execute('SELECT fund_code, period, stock, lots, value FROM kap_holdings'):
-            key = (r['fund_code'], r['period'])
-            if key not in need:
-                continue
-            ap, pp = pairs[r['fund_code']]
-            (cur if r['period'] == ap else prv).setdefault(r['stock'], {})[r['fund_code']] = r['lots']
-            if r['lots'] and r['value'] and (r['period'] == ap or r['stock'] not in price):
-                price[r['stock']] = r['value'] / r['lots']
-        names = {r['stock']: r['name'] for r in con.execute('SELECT stock, MAX(name) name FROM kap_holdings GROUP BY stock')}
         qq = (q or '').strip().upper()
-        out = []
-        for st in set(cur) | set(prv):
-            if qq and qq not in st and qq not in (names.get(st) or '').upper():
-                continue
-            px = price.get(st)
-            if not px:
-                continue
-            c, p_ = cur.get(st, {}), prv.get(st, {})
-            n_new = n_up = n_down = n_exit = 0
-            d_lots = cur_l = prev_l = 0.0
-            for fc in set(c) | set(p_):
-                a, b = c.get(fc, 0.0), p_.get(fc, 0.0)
-                cur_l += a
-                prev_l += b
-                d_lots += a - b
-                if a > b and b == 0:
-                    n_new += 1
-                elif a > b:
-                    n_up += 1
-                elif a < b and a > 0:
-                    n_down += 1
-                elif a == 0 and b > 0:
-                    n_exit += 1
-            out.append({'code': st, 'name': names.get(st), 'cur_lots': cur_l, 'prev_lots': prev_l, 'd_lots': d_lots, 'd_tl': d_lots * px,
-                        'price': px, 'n_new': n_new, 'n_up': n_up, 'n_down': n_down, 'n_exit': n_exit, 'n_hold': sum(1 for v in c.values() if v > 0)})
-        bought = sorted([x for x in out if x['d_tl'] > 0], key=lambda x: -x['d_tl'])[:limit]
-        sold = sorted([x for x in out if x['d_tl'] < 0], key=lambda x: x['d_tl'])[:limit]
+        res = _aggregate_moves(con, pairs, per, limit, qq)
         stale = sum(1 for fc, (ap, pp) in pairs.items() if ap != per)
         return {'empty': False, 'scope': 'asof', 'period': per, 'prev': None, 'periods': periods, 'comparable_funds': len(pairs),
-                'stale_funds': stale, 'cls': cls, 'q': qq,
-                'total_buy': sum(x['d_tl'] for x in out if x['d_tl'] > 0), 'total_sell': sum(x['d_tl'] for x in out if x['d_tl'] < 0),
-                'bought': bought, 'sold': sold}
+                'stale_funds': stale, 'cls': cls, 'q': qq, **res}
     finally:
         con.close()
+
 
 
 def _class_funds_asof(cls, period):
@@ -362,7 +400,8 @@ def stock_detail(code: str, period: str = None, scope: str = 'monthly') -> dict:
 def top_moves(period: str = None, limit: int = 25, cls: str = None, q: str = None, scope: str = 'monthly') -> dict:
     """
     Dönem içinde fonların en çok aldığı / sattığı hisseler.
-    Yalnızca iki dönemde de raporu olan fonlar; değişim = Σ (lot_bu_ay − lot_önceki_ay); TL karşılığı bu ayın ima edilen fiyatı ile.
+    Yalnızca iki dönemde de raporu olan fonlar; değişim = Σ (lot_bu_ay − lot_önceki_ay); TL karşılığı bu ayın
+    ortanca ima edilen fiyatı ile (bozuk satırlar _clean_holdings'te düzeltilir).
     """
     if scope == 'asof':
         return _top_moves_asof(period, limit, cls, q)
@@ -380,53 +419,12 @@ def top_moves(period: str = None, limit: int = 25, cls: str = None, q: str = Non
         if cls:                                          # yalnızca seçili klasmandaki fonlar
             cmap = _class_map(con)
             both = [c for c in both if cmap.get(c, 'Diğer') == cls]
-        con.execute('CREATE TEMP TABLE both(fund_code TEXT PRIMARY KEY)')
-        con.executemany('INSERT INTO both VALUES (?)', [(c,) for c in both])
-        rows = con.execute("""
-            SELECT stock, MAX(name) name,
-                   SUM(cur_lots) cur_lots, SUM(prev_lots) prev_lots,
-                   SUM(cur_lots - prev_lots) d_lots,
-                   SUM(CASE WHEN cur_value > 0 AND cur_lots > 0 THEN (cur_lots - prev_lots) * (cur_value / cur_lots) END) d_tl_partial,
-                   MAX(price) price,
-                   SUM(cur_lots > prev_lots AND prev_lots = 0) n_new,
-                   SUM(cur_lots > prev_lots AND prev_lots > 0) n_up,
-                   SUM(cur_lots < prev_lots AND cur_lots > 0) n_down,
-                   SUM(cur_lots = 0 AND prev_lots > 0) n_exit,
-                   SUM(cur_lots > 0) n_hold
-            FROM (
-              SELECT fund_code, stock, name,
-                     SUM(CASE WHEN period=? THEN lots ELSE 0 END) cur_lots,
-                     SUM(CASE WHEN period=? THEN lots ELSE 0 END) prev_lots,
-                     SUM(CASE WHEN period=? THEN value ELSE 0 END) cur_value,
-                     SUM(CASE WHEN period=? THEN value ELSE 0 END) prev_value,
-                     MAX(CASE WHEN period=? AND lots>0 THEN value/lots END) price
-              FROM kap_holdings
-              WHERE period IN (?,?) AND fund_code IN (SELECT fund_code FROM both)
-              GROUP BY fund_code, stock
-            ) GROUP BY stock
-        """, (per, prev, per, prev, per, per, prev)).fetchall()
-        # Fiyatı olmayanlar (bu ay hiç kimse taşımıyor): önceki aydaki ima edilen fiyatla
-        pp = {r[0]: r[1] for r in con.execute(
-            'SELECT stock, MAX(value/lots) FROM kap_holdings WHERE period=? AND lots>0 GROUP BY stock', (prev,))}
-        out = []
-        for r in rows:
-            price = r['price'] or pp.get(r['stock'])
-            if not price:
-                continue
-            out.append({'code': r['stock'], 'name': r['name'], 'cur_lots': r['cur_lots'], 'prev_lots': r['prev_lots'],
-                        'd_lots': r['d_lots'], 'd_tl': r['d_lots'] * price, 'price': price,
-                        'n_new': r['n_new'], 'n_up': r['n_up'], 'n_down': r['n_down'], 'n_exit': r['n_exit'], 'n_hold': r['n_hold']})
-        qq = (q or '').strip().upper()
-        if qq:                                           # hisse filtresi: kod ya da ad içinde arar
-            out = [x for x in out if qq in x['code'] or qq in (x['name'] or '').upper()]
-        bought = sorted([x for x in out if x['d_tl'] > 0], key=lambda x: -x['d_tl'])[:limit]
-        sold = sorted([x for x in out if x['d_tl'] < 0], key=lambda x: x['d_tl'])[:limit]
-        return {'empty': False, 'period': per, 'prev': prev, 'periods': periods, 'comparable_funds': len(both), 'cls': cls, 'q': qq,
-                'total_buy': sum(x['d_tl'] for x in out if x['d_tl'] > 0),
-                'total_sell': sum(x['d_tl'] for x in out if x['d_tl'] < 0),
-                'bought': bought, 'sold': sold}
+        qq = (q or '').strip().upper()                   # hisse filtresi: kod ya da ad içinde arar
+        res = _aggregate_moves(con, {fc: (per, prev) for fc in both}, per, limit, qq)
+        return {'empty': False, 'period': per, 'prev': prev, 'periods': periods, 'comparable_funds': len(both), 'cls': cls, 'q': qq, **res}
     finally:
         con.close()
+
 
 
 TEFAS_DB = os.path.join(_ROOT, 'data', 'tefas.db')
