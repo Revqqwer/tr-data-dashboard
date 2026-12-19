@@ -82,7 +82,7 @@
   <div class="row" style="margin-bottom:14px">
     <label class="f">Dönem <select id="period" title="Yalnızca hemen hemen tüm fonların kontrol edildiği, kapsamlı taranmış aylar listelenir."></select></label>
     <label class="f">Fon sınıfı <select id="clsSel"><option value="">Tümü</option></select></label>
-    <label class="f">Kapsam <select id="scopeSel"><option value="monthly">Aylık raporlayan fonlar</option><option value="asof">Tüm fonlar (son rapor)</option></select></label>
+    <label class="f">Kapsam <select id="scopeSel"><option value="monthly">Aylık raporlayan fonlar</option><option value="asof">Bu ay rapor veren tüm fonlar</option></select></label>
     <span class="dim" style="font-size:12px" id="cov"></span>
     <span class="dim" style="font-size:12px;cursor:pointer;text-decoration:underline" id="covDetailToggle">neden hepsi değil?</span>
   </div>
@@ -158,7 +158,7 @@
   </div>
 
   <div class="hint" style="margin-top:6px">Kaynak: KAP "Portföy Dağılım Raporu" (fonların aylık bildirimi; ay sonu durumu, ayın ~8'inde yayımlanır). Yalnızca KAP'a rapor veren
-    ve raporu ayrıştırılabilen fonlar dahildir. "Aylık raporlayan fonlar" kapsamında değişimler iki ayda da raporu olan fonlar üzerinden hesaplanır; "Tüm fonlar (son rapor)" kapsamında üç aylık/seyrek raporlayan fonlar da her birinin son raporuyla dahil edilir. Fon sınıfı, KAP fon adındaki ifadelerden (Serbest, Hisse Senedi Yoğun, Değişken vb.) türetilir. Yatırım tavsiyesi değildir.</div>
+    ve raporu ayrıştırılabilen fonlar dahildir. "Aylık raporlayan fonlar" kapsamında değişimler iki ayda da raporu olan fonlar üzerinden hesaplanır; "Bu ay rapor veren tüm fonlar" kapsamında seçili ayda raporu olan her fon, kendi bir önceki raporuyla karşılaştırılır (üç aylık/seyrek raporlayanlar dahil; son raporu eski olan fonların hareketi o ayın listesine girmez). Fon sınıfı, KAP fon adındaki ifadelerden (Serbest, Hisse Senedi Yoğun, Değişken vb.) türetilir. Yatırım tavsiyesi değildir.</div>
 </div>
 
 <script>
@@ -264,11 +264,11 @@ async function loadTop() {
     $('topNote').textContent = 'Karşılaştırma için art arda iki ayın raporları gerekir (seçili dönem ve bir önceki ay).'; return;
   }
   $('topStats').innerHTML = `
-    <div class="stat"><div class="lbl">Karşılaştırılan fon</div><div class="val">${nf.format(d.comparable_funds)}</div><div class="note">${d.scope === 'asof' ? `her fonun son raporu ve bir önceki raporu (${nf.format(d.stale_funds)} fonun raporu ${pname(d.period)} değil)` : pname(d.prev) + ' ve ' + pname(d.period) + ' raporu olan — hisse taşıyıp taşımadığına bakılmaksızın; yukarıdaki "sınıf" sayısı yalnızca gerçekten hisse taşıyanları sayar'}${d.cls ? ' · ' + esc(d.cls) : ''}</div></div>
+    <div class="stat"><div class="lbl">Karşılaştırılan fon</div><div class="val">${nf.format(d.comparable_funds)}</div><div class="note">${d.scope === 'asof' ? `${pname(d.period)} raporu olan fonlar, her biri kendi bir önceki raporuyla (${nf.format(d.stale_funds)} fonun önceki raporu bir önceki aydan eski)` : pname(d.prev) + ' ve ' + pname(d.period) + ' raporu olan — hisse taşıyıp taşımadığına bakılmaksızın; yukarıdaki "sınıf" sayısı yalnızca gerçekten hisse taşıyanları sayar'}${d.cls ? ' · ' + esc(d.cls) : ''}</div></div>
     <div class="stat"><div class="lbl">Toplam net alım</div><div class="val pos">${tl(d.total_buy, true)}</div><div class="note">TL, ay sonu fiyatıyla</div></div>
     <div class="stat"><div class="lbl">Toplam net satım</div><div class="val neg">${tl(d.total_sell, true)}</div><div class="note">TL, ay sonu fiyatıyla</div></div>`;
   moveTable($('tBuy'), d.bought, true); moveTable($('tSell'), d.sold, false);
-  $('topNote').textContent = (d.scope === 'asof' ? `${pname(d.period)} itibarıyla her fonun son raporu, kendi bir önceki raporuyla karşılaştırıldı (üç aylık raporlayan fonlar dahil; değişim birden çok ayı kapsayabilir).` : `${pname(d.prev)} → ${pname(d.period)}.`) +
+  $('topNote').textContent = (d.scope === 'asof' ? `${pname(d.period)} raporu olan her fon, kendi bir önceki raporuyla karşılaştırıldı (üç aylık raporlayan fonlarda değişim birden çok ayı kapsayabilir; son raporu ${pname(d.period)} olmayan fonlar dahil değil).` : `${pname(d.prev)} → ${pname(d.period)}.`) +
     ` Net TL = fonların toplam lot değişimi × rapor fiyatı. Hisse koduna tıklayınca hangi fonların taşıdığı açılır.` +
     (d.q ? ` Filtre: "${d.q}".` : '');
 }
@@ -327,7 +327,7 @@ async function showStock(code) {
     <div class="stats">
       <div class="stat"><div class="lbl">${esc(code)} · ${pname(d.period)}</div><div class="val">${d.funds.length} fon</div><div class="note">${esc(d.name || '')}</div></div>
       <div class="stat"><div class="lbl">Fonların toplam pozisyonu</div><div class="val">${tl(tot)} TL</div><div class="note">${lot(totLots)} lot</div></div>
-      <div class="stat"><div class="lbl">Aylık lot değişimi</div><div class="val ${cls(dLots)}">${d.prev || d.scope === 'asof' ? lot(dLots, true) : '—'}</div><div class="note">${d.scope === 'asof' ? 'her fonun son raporu, kendi önceki raporuna göre' : d.prev ? pname(d.prev) + ' → ' + pname(d.period) + ' (karşılaştırılabilir fonlar)' : 'önceki ay yok'}</div></div>
+      <div class="stat"><div class="lbl">Aylık lot değişimi</div><div class="val ${cls(dLots)}">${d.prev || d.scope === 'asof' ? lot(dLots, true) : '—'}</div><div class="note">${d.scope === 'asof' ? pname(d.period) + ' raporu olan fonlar, kendi önceki raporlarına göre' : d.prev ? pname(d.prev) + ' → ' + pname(d.period) + ' (karşılaştırılabilir fonlar)' : 'önceki ay yok'}</div></div>
       <div class="stat"><div class="lbl">Yeni giren / çıkan fon</div><div class="val"><span class="pos">${d.funds.filter(f => f.status === 'new').length}</span> / <span class="neg">${d.exited.length}</span></div><div class="note">${d.scope === 'asof' ? 'bir önceki rapora göre' : 'bir önceki aya göre'}</div></div>
     </div>
     <div class="card"><h2>Fonların toplam ${esc(code)} pozisyonu (aylık)</h2><div class="chartbox"><canvas id="stockChart"></canvas></div></div>

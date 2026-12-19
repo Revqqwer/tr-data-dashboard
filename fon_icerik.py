@@ -230,6 +230,8 @@ def _stock_detail_asof(code, period):
             cur = by.get((fc, ap))
             pp = _prev_of(plist.get(fc, []), ap)
             prv = by.get((fc, pp)) if pp else None
+            if ap != per:                    # eski rapor: pozisyon gösterilir ama 'bu ayki değişim' sayılmaz
+                pp, prv = None, None
             if cur:
                 pl = prv['lots'] if prv else 0
                 funds.append({'fund': fc, 'name': names.get(fc), 'fclass': classify(names.get(fc)), 'weight': cur['weight_pct'],
@@ -264,6 +266,8 @@ def _top_moves_asof(period, limit, cls, q):
         cmap = _class_map(con) if cls else {}
         pairs = {}
         for fc, ap in asof.items():
+            if ap != per:                    # hareket = seçili ayın raporu; son raporu eski olan fonun
+                continue                     # Temmuz/Ağustos hareketi Kasım listesine girmesin
             if cls and cmap.get(fc, 'Diğer') != cls:
                 continue
             pp = _prev_of(plist.get(fc, []), ap)
@@ -273,7 +277,7 @@ def _top_moves_asof(period, limit, cls, q):
             return {'empty': True, 'periods': periods}
         qq = (q or '').strip().upper()
         res = _aggregate_moves(con, pairs, per, limit, qq)
-        stale = sum(1 for fc, (ap, pp) in pairs.items() if ap != per)
+        stale = sum(1 for fc, (ap, pp) in pairs.items() if pp != _month_add(per, -1))   # önceki raporu bir önceki ay olmayan
         return {'empty': False, 'scope': 'asof', 'period': per, 'prev': None, 'periods': periods, 'comparable_funds': len(pairs),
                 'stale_funds': stale, 'cls': cls, 'q': qq, **res}
     finally:
