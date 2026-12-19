@@ -147,11 +147,14 @@ def _closed_funds(db) -> set:
     if hit is not None:
         return hit
     dead = set(db.exec(select(FundDaily.code).where(
-        FundDaily.trade_date == last, (FundDaily.price <= 0) | (FundDaily.aum <= 0))).all())  # type: ignore
+        FundDaily.trade_date == last, (FundDaily.price <= 0) | (FundDaily.aum <= 0)).distinct()).all())  # type: ignore
+    # Veri kesilenler: son 1 yılda verisi olup son 14 günde hiç olmayanlar (tarih indeksiyle aralık taraması —
+    # tüm tabloda GROUP BY ~18 sn sürüyordu)
     cutoff = last - datetime.timedelta(days=14)
-    for code, mx in db.exec(select(FundDaily.code, func.max(FundDaily.trade_date)).group_by(FundDaily.code)).all():  # type: ignore
-        if mx and mx < cutoff:
-            dead.add(code)
+    recent = set(db.exec(select(FundDaily.code).where(FundDaily.trade_date > cutoff).distinct()).all())  # type: ignore
+    year = set(db.exec(select(FundDaily.code).where(
+        FundDaily.trade_date > last - datetime.timedelta(days=365), FundDaily.trade_date <= cutoff).distinct()).all())  # type: ignore
+    dead |= (year - recent)
     _CLOSED_CACHE.clear()
     _CLOSED_CACHE[last] = dead
     return dead
