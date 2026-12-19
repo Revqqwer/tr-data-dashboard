@@ -1281,11 +1281,21 @@ def asset_class_history():
     with Session(engine) as db:
         s = _parse_date(start_str)
         e = _parse_date(end_str)
-        data = fa.asset_class_history(
-            db, days=days, fund_type=fund_type, category=category,
-            start_date=s, end_date=e,
-        )
-        return jsonify(data)
+        last = db.exec(select(func.max(FundFlow.trade_date))).first()
+        key = (days, fund_type, category, s, e, last)
+        hit = _AC_HIST_CACHE.get(key)
+        if hit is None:                     # uzun aralıklar ~1 dk sürüyor → son tarih değişene kadar önbellek
+            hit = fa.asset_class_history(
+                db, days=days, fund_type=fund_type, category=category,
+                start_date=s, end_date=e,
+            )
+            if len(_AC_HIST_CACHE) > 64:
+                _AC_HIST_CACHE.clear()
+            _AC_HIST_CACHE[key] = hit
+        return jsonify(hit)
+
+
+_AC_HIST_CACHE: dict = {}
 
 
 # ---------------------------------------------------------------------------
