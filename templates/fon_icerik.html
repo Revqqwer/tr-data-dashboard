@@ -57,6 +57,7 @@
   .snm{font-size:11px;font-weight:400;color:var(--muted,#888);max-width:190px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   tbody tr:hover{background:var(--surface2)}
   .tscroll{overflow-x:auto}
+  table.mvt th,table.mvt td{padding:7px 6px} table.mvt .snm{max-width:150px} table.mvt .sub{font-size:11px;color:var(--muted)}
   .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.55}
   .badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;border:1px solid var(--border);color:var(--muted)}
   .badge.up{color:var(--green);border-color:var(--green)} .badge.down{color:var(--red);border-color:var(--red)}
@@ -250,10 +251,11 @@ function renderBig() {
 // ── En çok alınan / satılan ─────────────────────────────────────────────────
 function moveTable(el, rows, buy) {
   if (!rows.length) { el.innerHTML = '<tr><td class="dim">Veri yok</td></tr>'; return; }
-  el.innerHTML = '<thead><tr><th>#</th><th>Hisse</th><th class="r">Net TL</th><th class="r">Net lot</th><th class="r">Fon: ' + (buy ? 'alan' : 'satan') + '</th><th class="r">Taşıyan fon</th></tr></thead><tbody>' +
+  el.classList.add('mvt');
+  el.innerHTML = '<thead><tr><th>#</th><th>Hisse</th><th class="r">Net TL</th><th class="r">Net lot</th><th class="r">' + (buy ? 'Alan' : 'Satan') + ' fon</th><th class="r" title="Seçili ay sonunda hisseyi taşıyan fon sayısı">Taşıyan</th></tr></thead><tbody>' +
     rows.map((r, i) => `<tr><td class="dim">${i + 1}</td><td class="link" data-code="${r.code}" title="${esc(r.name)}">${r.code}${r.name ? `<div class="snm">${esc(r.name)}</div>` : ''}</td>
       <td class="r ${cls(r.d_tl)}">${tl(r.d_tl, true)}</td><td class="r">${lot(r.d_lots, true)}</td>
-      <td class="r">${buy ? (r.n_new + r.n_up) + (r.n_new ? ` <span class="dim">(${r.n_new} yeni)</span>` : '') : (r.n_down + r.n_exit) + (r.n_exit ? ` <span class="dim">(${r.n_exit} çıkış)</span>` : '')}</td>
+      <td class="r">${buy ? (r.n_new + r.n_up) + (r.n_new ? `<div class="sub">${r.n_new} yeni</div>` : '') : (r.n_down + r.n_exit) + (r.n_exit ? `<div class="sub">${r.n_exit} çıkış</div>` : '')}</td>
       <td class="r">${r.n_hold}</td></tr>`).join('') + '</tbody>';
 }
 async function loadTop() {
