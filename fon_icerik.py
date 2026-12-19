@@ -77,13 +77,17 @@ def _clean_holdings(con):
             return (a * b) ** 0.5
         return None
 
-    H = {}
+    H, R = {}, {}                                    # R {(fon, dönem): {hisse: [ham lot, değer, düzeltildi mi]}}
     for fc, per, st, l, v in raw:
+        lr, fixed = l, False
         m = ref(per, st)
         if m and v and v > 0 and not (_OUTLIER[0] < (v / l) / m < _OUTLIER[1]):
-            l = v / m
+            l, fixed = v / m, True
         d = H.setdefault((fc, per), {})
         d[st] = d.get(st, 0.0) + l
+        x = R.setdefault((fc, per), {}).setdefault(st, [0.0, 0.0, False])
+        x[0] += lr; x[1] += v or 0.0; x[2] = x[2] or fixed
+    _clean_holdings.raw = R
     PX = {}
     for (per, st), m in sorted(med.items()):
         PX.setdefault(st, []).append((per, m))
@@ -105,14 +109,24 @@ def _price_at(PX, st, per):
 def _aggregate_moves(con, pairs, per, limit, qq):
     """pairs {fon: (bu rapor dönemi, önceki rapor dönemi)} → en çok alınan/satılan listeleri."""
     H, PX = _clean_holdings(con)
+    R = _clean_holdings.raw
     names = {r['stock']: r['name'] for r in con.execute('SELECT stock, MAX(name) name FROM kap_holdings GROUP BY stock')}
     agg = {}
     for fc, (ap, pp) in pairs.items():
         c, p_ = H.get((fc, ap), {}), H.get((fc, pp), {})
         if not c or not p_:          # raporlardan biri okunamamış (0 satır): her şey 'yeni alım' / 'çıkış' görünmesin
             continue
+        rc, rp = R.get((fc, ap), {}), R.get((fc, pp), {})
         for st in set(c) | set(p_):
             a, b = c.get(st, 0.0), p_.get(st, 0.0)
+            ra, rb = rc.get(st), rp.get(st)
+            if ra and rb and ra[2] != rb[2] and ra[0] > 0 and rb[0] > 0 and ra[1] > 0 and rb[1] > 0 \
+                    and _OUTLIER[0] < (ra[1] / ra[0]) / (rb[1] / rb[0]) < _OUTLIER[1]:
+                # iki rapor aynı (tuhaf) birimde: biri düzeltildiyse öteki de aynı katsayıyla — sahte alım/satım çıkmasın
+                if ra[2]:
+                    b = rb[0] * (a / ra[0])
+                else:
+                    a = ra[0] * (b / rb[0])
             x = agg.setdefault(st, [0.0, 0.0, 0, 0, 0, 0, 0])   # cur, prev, new, up, down, exit, hold
             x[0] += a; x[1] += b
             if a > b and b == 0: x[2] += 1
