@@ -7,6 +7,7 @@ Aylık değişim hesabı yalnızca HER İKİ dönemde de raporu olan fonlar üze
 """
 import os
 import sqlite3
+import re
 import statistics
 
 try:
@@ -126,7 +127,7 @@ def _aggregate_moves(con, pairs, per, limit, qq):
     """pairs {fon: (bu rapor dönemi, önceki rapor dönemi)} → en çok alınan/satılan listeleri."""
     H, PX = _clean_holdings(con)
     R = _clean_holdings.raw
-    names = {r['stock']: r['name'] for r in con.execute('SELECT stock, MAX(name) name FROM kap_holdings GROUP BY stock')}
+    names = _stock_names(con)
     agg = {}
     halted = _halted_funds(per)
     for fc, (ap, pp) in pairs.items():
@@ -174,6 +175,32 @@ def _aggregate_moves(con, pairs, per, limit, qq):
     sold = sorted([x for x in out if x['d_tl'] < 0], key=lambda x: x['d_tl'])[:limit]
     return {'total_buy': sum(x['d_tl'] for x in out if x['d_tl'] > 0), 'total_sell': sum(x['d_tl'] for x in out if x['d_tl'] < 0),
             'bought': bought, 'sold': sold}
+
+
+_JUNK_NAME = re.compile(r'V[İI]OP|TEM[İI]NAT|\bTEM\.|LBMA|XAU|XAG|KAYD[İI]|\(GR\)|FONU\b|^\W', re.I)
+_NAME_CACHE = {'key': None, 'map': {}}
+
+
+def _stock_names(con) -> dict:
+    """{hisse: şirket adı} — raporlardaki ad alanları kirli olabiliyor (VİOP teminat satırı '_VIOP Tem.',
+    fiziki altın 'LBMA 995 …', fon payı adları). Temiz adlar arasından en az 2 raporda geçen en uzunu seçilir."""
+    from collections import Counter
+    key = con.execute('SELECT COUNT(*), MAX(rowid) FROM kap_holdings').fetchone()
+    key = tuple(key)
+    if _NAME_CACHE['key'] == key:
+        return _NAME_CACHE['map']
+    cnt = {}
+    for st, nm in con.execute('SELECT stock, name FROM kap_holdings WHERE name IS NOT NULL AND name != ""'):
+        nm = ' '.join(nm.split())
+        if len(nm) < 3 or nm.upper() == st or _JUNK_NAME.search(nm) or sum(ch.isdigit() for ch in nm) > 3:
+            continue
+        cnt.setdefault(st, Counter())[nm] += 1
+    def score(x):                                    # bozuk karaktersiz > en az 2 raporda geçen > en uzun (ad parçaları kısa gelir)
+        nm, n = x
+        return (not any(ch in nm for ch in '\ufffd\ufffe'), n >= 2, len(nm))
+    out = {st: max(c.items(), key=score)[0] for st, c in cnt.items()}
+    _NAME_CACHE.update(key=key, map=out)
+    return out
 
 
 def _con():
@@ -252,7 +279,7 @@ def _stock_detail_asof(code, period):
         funds.sort(key=lambda f: -(f['value'] or 0))
         series = [dict(r) for r in con.execute(
             'SELECT period, COUNT(*) funds, SUM(lots) lots, SUM(value) value FROM kap_holdings WHERE stock=? GROUP BY period ORDER BY period', (code,))]
-        nm = con.execute('SELECT name FROM kap_holdings WHERE stock=? ORDER BY LENGTH(name) DESC LIMIT 1', (code,)).fetchone()
+        nm = (_stock_names(con).get(code),)
         return {'empty': False, 'scope': 'asof', 'code': code, 'name': nm[0] if nm else None, 'period': per, 'prev': None,
                 'periods': periods, 'funds': funds, 'exited': exited, 'series': series}
     finally:
@@ -416,11 +443,11 @@ def stock_list(period: str = None) -> list:
     try:
         per = period or (_periods(con) or [None])[0]
         rows = con.execute('SELECT stock, name, COUNT(*) OVER (PARTITION BY stock) n FROM kap_holdings WHERE period=?', (per,)).fetchall()
+        nmap = _stock_names(con)
         best = {}
-        for r in rows:                                   # şablonlara göre ad kısa/uzun gelir: en uzununu al
-            b = best.get(r['stock'])
-            if not b or len(r['name'] or '') > len(b['name'] or ''):
-                best[r['stock']] = {'code': r['stock'], 'name': r['name'], 'funds': r['n']}
+        for r in rows:
+            if r['stock'] not in best:
+                best[r['stock']] = {'code': r['stock'], 'name': nmap.get(r['stock']), 'funds': r['n']}
         return sorted(best.values(), key=lambda x: -x['funds'])
     finally:
         con.close()
@@ -475,7 +502,7 @@ def stock_detail(code: str, period: str = None, scope: str = 'monthly') -> dict:
                                    'prev_value': prev_rows[fc]['value'], 'prev_weight': prev_rows[fc]['weight_pct']})
         series = [dict(r) for r in con.execute(
             'SELECT period, COUNT(*) funds, SUM(lots) lots, SUM(value) value FROM kap_holdings WHERE stock=? GROUP BY period ORDER BY period', (code,))]
-        name = con.execute('SELECT name FROM kap_holdings WHERE stock=? ORDER BY LENGTH(name) DESC LIMIT 1', (code,)).fetchone()
+        name = (_stock_names(con).get(code),)
         name = name[0] if name else None
         return {'empty': False, 'code': code, 'name': name, 'period': per, 'prev': prev, 'periods': periods,
                 'funds': funds, 'exited': exited, 'series': series}
@@ -597,7 +624,7 @@ def big_moves(period: str = None, min_pct: float = 10.0, min_tl: float = 1e6, cl
                 continue
             out.append({'fund': f, 'fund_name': names.get(f), 'fclass': classify(names.get(f)), 'fund_value': size,
                         'size_prev': psizes.get(f), 'size_cur': sizes.get(f),
-                        'code': r['stock'], 'name': r['name'], 'prev_lots': r['pl'], 'lots': r['cl'], 'delta_lots': d,
+                        'code': r['stock'], 'name': _stock_names(con).get(r['stock'], r['name']), 'prev_lots': r['pl'], 'lots': r['cl'], 'delta_lots': d,
                         'price': price, 'delta_value': dv, 'pct': pct, 'prev_weight': r['pw'], 'weight': r['cw'],
                         'status': 'new' if not r['pl'] else 'exit' if not r['cl'] else 'up' if d > 0 else 'down'})
         out.sort(key=lambda x: -x['pct'])
@@ -699,7 +726,7 @@ def fund_detail(code: str, period: str = None) -> dict:
             p = pl.get(r['stock']) if prev else None
             d = (r['lots'] - (p or 0)) if prev else None
             price = (r['value'] / r['lots']) if r['lots'] else px.get(r['stock'])
-            holdings.append({'code': r['stock'], 'name': r['name'], 'lots': r['lots'], 'value': r['value'], 'weight': r['weight_pct'],
+            holdings.append({'code': r['stock'], 'name': _stock_names(con).get(r['stock'], r['name']), 'lots': r['lots'], 'value': r['value'], 'weight': r['weight_pct'],
                              'avg_cost': r['avg_cost'], 'prev_lots': p if prev else None, 'price': price,
                              'delta_lots': d, 'delta_value': (d * price) if d is not None and price else None,
                              'status': None if not prev else ('new' if not p else ('up' if r['lots'] > p else ('down' if r['lots'] < p else 'same')))})
@@ -710,7 +737,7 @@ def fund_detail(code: str, period: str = None) -> dict:
                 if s not in cs:
                     o = pv[s]
                     price = px.get(s) or ((o['value'] / l) if l else None)
-                    exited.append({'code': s, 'name': o['name'], 'prev_lots': l, 'prev_value': o['value'], 'price': price,
+                    exited.append({'code': s, 'name': _stock_names(con).get(s, o['name']), 'prev_lots': l, 'prev_value': o['value'], 'price': price,
                                    'delta_value': -l * price if price else None})
         weights = {}
         for r in con.execute('SELECT period, stock, weight_pct FROM kap_holdings WHERE fund_code=?', (code,)):
