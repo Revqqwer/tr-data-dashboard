@@ -279,11 +279,17 @@ def _net_flow(prev, today) -> float:
     büyüklük = pay × fiyat olduğundan büyüklük bazlı akış (bugünkü büyüklük − dünkü büyüklük × fiyat getirisi)
     pay bazlıyla aynıdır; ikisi fonun büyüklüğünün %30'undan fazla ayrışıyorsa büyüklük bazlı olan kullanılır
     (o da büyüklüğü aşıyorsa — fiyat verisi de bozuk — yalın büyüklük farkı)."""
+    # İşlemi durdurulmuş fon (fiyat ya da büyüklük 0) durduğu ya da yeniden açıldığı gün: pay sayısı 0'a düşüp
+    # geri geldiği için tüm fon büyüklüğü 'çıkış'/'giriş' görünür — gerçek yatırımcı hareketi değil
+    if not prev.price or prev.price <= 0 or not today.price or today.price <= 0 \
+            or (prev.aum is not None and prev.aum <= 0) or (today.aum is not None and today.aum <= 0):
+        return 0.0
     nf = (today.shares - prev.shares) * today.price
-    if today.aum is not None and prev.aum is not None and prev.price and prev.price > 0 and today.price > 0:
+    if today.aum is not None and prev.aum is not None:
         alt = today.aum - prev.aum * (today.price / prev.price)
         base = max(abs(prev.aum), abs(today.aum))
-        if base > 0 and (prev.shares <= 0 or abs(nf - alt) > 0.3 * base):
+        # pay bazlı akış fonun kendi büyüklüğünü aşamaz (fiyat da bozuksa iki hesap aynı yanlışı verir)
+        if base > 0 and (prev.shares <= 0 or abs(nf - alt) > 0.3 * base or abs(nf) > 1.2 * base):
             # fiyat da bozuksa getiri düzeltmesi de şişer: o zaman yalın büyüklük farkı
             return alt if abs(alt) <= 1.2 * base else today.aum - prev.aum
     return nf
