@@ -57,18 +57,25 @@ def _clean_holdings(con):
         if v and v > 0:
             vals.setdefault((per, st), []).append(v / l)
     med = {k: statistics.median(x) for k, x in vals.items()}
-    good = {}                                        # {hisse: [(ay no, ortanca)]} — en az 3 satırlı aylar
+    def mnum(per):
+        return int(per[:4]) * 12 + int(per[5:])
+
+    good = {}                                        # {(hisse, ay no): ortanca} — en az 3 satırlı aylar
     for (per, st), x in vals.items():
         if len(x) >= 3:
-            good.setdefault(st, []).append((int(per[:4]) * 12 + int(per[5:]), med[(per, st)]))
+            good[(st, mnum(per))] = med[(per, st)]
 
-    def ref(per, st):                                # o ayın ortancası; satır azsa ±1 aydaki güvenilir ortanca
-        g = good.get(st)
-        if not g:
-            return None
-        t = int(per[:4]) * 12 + int(per[5:])
-        d, m = min(((abs(x[0] - t), x[1]) for x in g), key=lambda x: x[0])
-        return m if d <= 1 else None             # yalnızca ±1 ay: fiyatı aylar içinde katlanan hissede yanlış düzeltme olmasın
+    def ref(per, st):
+        """O ayın ortancası (≥3 satır). Satır azsa: önceki VE sonraki ayın ortancası varsa ve birbirine yakınsa
+        (fiyat durağan, ≤1,5 kat) onların ortalaması; yoksa None (satıra dokunulmaz — fiyatı bir ayda katlanan
+        hissede doğru satır 'bozuk' sanılmasın)."""
+        t = mnum(per)
+        if (st, t) in good:
+            return good[(st, t)]
+        a, b = good.get((st, t - 1)), good.get((st, t + 1))
+        if a and b and max(a, b) / min(a, b) <= 1.5:
+            return (a * b) ** 0.5
+        return None
 
     H = {}
     for fc, per, st, l, v in raw:
