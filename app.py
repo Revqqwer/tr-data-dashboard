@@ -1024,7 +1024,7 @@ def _data_status():
         ('dis_ticaret',   'Dış Ticaret',         'EVDS — manuel güncelleme',   'tarih'),
         ('turizm',        'Turizm',              'EVDS — manuel güncelleme',   'tarih'),
         ('odeme_dengesi', 'Ödemeler Dengesi',    'EVDS — manuel güncelleme',   'tarih'),
-        ('konut',         'Konut',               'EVDS — manuel güncelleme',   'tarih'),
+        ('konut',         'Konut',               'TCMB EVDS / TÜİK',   'tarih'),
         ('enflasyon',     'Enflasyon (TÜFE)',    'EVDS — manuel güncelleme',   'tarih'),
         ('ab_surplus',    'TCMB Rezervleri',     'EVDS — manuel güncelleme',   'tarih'),
         ('makro',         'Makro Tahmin',        'Manuel güncelleme',          'tarih'),

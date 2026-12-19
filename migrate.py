@@ -717,7 +717,7 @@ KONUT_SERIES = (
 def migrate_konut():
     print('\n── Konut ──')
     with sqlite3.connect(DB_PATH) as conn:
-        existing = conn.execute('SELECT COUNT(*) FROM konut').fetchone()[0]
+        existing = conn.execute('SELECT COUNT(*) FROM konut WHERE kfe_tr IS NOT NULL').fetchone()[0]
     if existing > 0:
         print(f'  Zaten {existing} kayıt var, atlandı.')
         return
@@ -752,66 +752,22 @@ def migrate_konut():
         ))
 
     with sqlite3.connect(DB_PATH) as conn:
-        conn.executemany('INSERT OR IGNORE INTO konut VALUES (?,?,?,?,?,?,?)', rows)
+        conn.executemany('INSERT INTO konut (tarih,kfe_tr,kfe_ist,ykfe,yokfe,ykke_tr,ykke_ist) VALUES (?,?,?,?,?,?,?) ON CONFLICT(tarih) DO UPDATE SET kfe_tr=excluded.kfe_tr,kfe_ist=excluded.kfe_ist,ykfe=excluded.ykfe,yokfe=excluded.yokfe,ykke_tr=excluded.ykke_tr,ykke_ist=excluded.ykke_ist', rows)
         conn.commit()
         total = conn.execute('SELECT COUNT(*) FROM konut').fetchone()[0]
     print(f'  {len(rows)} kayıt EVDS\'den yüklendi → DB: {total}')
 
 
-KONUT_SATIS_SERIES = 'TP.AKONUTSAT1.KTRTOPLAM-TP.AKONUTSAT2.KTRTOPLAM'
-
 def migrate_konut_satis():
-    """Konut tablosuna satış verilerini ekler (ALTER + backfill)."""
-    print('\n── Konut Satışları ──')
+    """TÜİK satış serilerini ekler ve geçmiş revizyonları günceller."""
+    from konut_satis import update_sales
+
     with sqlite3.connect(DB_PATH) as conn:
-        existing_cols = [r[1] for r in conn.execute('PRAGMA table_info(konut)').fetchall()]
+        existing_cols = [r[1] for r in conn.execute('PRAGMA table_info(konut)')]
         for col in ['satis_toplam', 'satis_ipotekli']:
             if col not in existing_cols:
                 conn.execute(f'ALTER TABLE konut ADD COLUMN {col} REAL')
-                print(f'  Kolon eklendi: {col}')
-        conn.commit()
-        already = conn.execute('SELECT COUNT(*) FROM konut WHERE satis_toplam IS NOT NULL').fetchone()[0]
-    if already > 0:
-        print(f'  Zaten {already} kayıt dolu, atlandı.')
-        return
-
-    today = datetime.now().strftime('%d-%m-%Y')
-    url = (f'{EVDS_BASE}/series={KONUT_SATIS_SERIES}'
-           f'&startDate=01-01-2010&endDate={today}&type=json')
-    r = requests.get(url, headers=EVDS_HEADERS, timeout=30, verify=False)
-    r.raise_for_status()
-
-    updates = []
-    for item in r.json().get('items', []):
-        toplam   = item.get('TP_AKONUTSAT1_KTRTOPLAM')
-        ipotekli = item.get('TP_AKONUTSAT2_KTRTOPLAM')
-        if toplam is None and ipotekli is None:
-            continue
-        parts = item['Tarih'].split('-')
-        if len(parts) == 2:
-            if int(parts[0]) > 31: y, m = parts
-            else:                  m, y = parts
-            tarih = f'{y}-{m.zfill(2)}-01'
-        else:
-            d, m, y = parts; tarih = f'{y}-{m}-{d}'
-        updates.append((
-            float(toplam)   if toplam   else None,
-            float(ipotekli) if ipotekli else None,
-            tarih,
-        ))
-
-    with sqlite3.connect(DB_PATH) as conn:
-        # Tabloda olmayan tarihleri ekle (fiyat endeksi yoksa bile)
-        conn.executemany(
-            'INSERT OR IGNORE INTO konut (tarih) VALUES (?)',
-            [(t,) for _, _, t in updates]
-        )
-        conn.executemany(
-            'UPDATE konut SET satis_toplam=?, satis_ipotekli=? WHERE tarih=?',
-            updates
-        )
-        conn.commit()
-    print(f'  {len(updates)} satır satış verisiyle güncellendi.')
+    print(f'  TÜİK: {update_sales(DB_PATH)} aylık konut satış kaydı güncellendi.')
 
 
 ENFLASYON_SERIES = (

@@ -56,6 +56,13 @@ try:
 except Exception as e:
     log.exception("TCMB AB hatası: %s", e)
 
+# ── TÜİK konut satışları ──────────────────────────────────
+try:
+    from konut_satis import update_sales
+    log.info("TÜİK konut: %d aylık kayıt güncellendi.", update_sales())
+except Exception as e:
+    log.exception("TÜİK konut hatası: %s", e)
+
 # ── TSPB kredili işlem verisi (yalnızca TSPB yeni dosya yayınladıysa indirir) ──
 try:
     import tspb_kredili

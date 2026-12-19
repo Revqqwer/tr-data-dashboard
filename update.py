@@ -576,15 +576,16 @@ def update_odeme_dengesi():
 KONUT_SERIES = (
     'TP.KFE.TR-TP.KFE.TR10-TP.YKFE.TR'
     '-TP.YOKFEND.TR-TP.YKKE.TR-TP.YKKE.TR10'
-    '-TP.AKONUTSAT1.KTRTOPLAM-TP.AKONUTSAT2.KTRTOPLAM'
 )
 
 def update_konut():
     print('\n── Konut ──')
-    last = db_last('konut')
+    with sqlite3.connect(DB_PATH) as conn:
+        last = conn.execute('SELECT MAX(tarih) FROM konut WHERE kfe_tr IS NOT NULL').fetchone()[0]
     if not last:
         print('  DB boş — önce migrate.py çalıştırın.')
         return 0
+    last = pd.Timestamp(last)
 
     today     = datetime.now().strftime('%d-%m-%Y')
     start_str = (last + pd.Timedelta(days=1)).strftime('%d-%m-%Y')
@@ -608,12 +609,14 @@ def update_konut():
             d, m, y = parts; tarih = f'{y}-{m}-{d}'
         rows.append((tarih, kfe_tr, f('TP_KFE_TR10'),
                      f('TP_YKFE_TR'), f('TP_YOKFEND_TR'),
-                     f('TP_YKKE_TR'), f('TP_YKKE_TR10'),
-                     f('TP_AKONUTSAT1_KTRTOPLAM'), f('TP_AKONUTSAT2_KTRTOPLAM')))
+                     f('TP_YKKE_TR'), f('TP_YKKE_TR10')))
 
     if rows:
         with sqlite3.connect(DB_PATH) as conn:
-            conn.executemany('INSERT OR IGNORE INTO konut VALUES (?,?,?,?,?,?,?,?,?)', rows)
+            conn.executemany('''INSERT INTO konut (tarih, kfe_tr, kfe_ist, ykfe, yokfe, ykke_tr, ykke_ist)
+                VALUES (?,?,?,?,?,?,?) ON CONFLICT(tarih) DO UPDATE SET
+                kfe_tr=excluded.kfe_tr, kfe_ist=excluded.kfe_ist, ykfe=excluded.ykfe,
+                yokfe=excluded.yokfe, ykke_tr=excluded.ykke_tr, ykke_ist=excluded.ykke_ist''', rows)
             conn.commit()
         print(f'  +{len(rows)} yeni konut kaydı (son: {rows[-1][0]})')
     else:
@@ -855,6 +858,8 @@ if __name__ == '__main__':
     update_dis_ticaret()
     update_turizm()
     update_odeme_dengesi()
+    from konut_satis import update_sales
+    print(f'  TÜİK: {update_sales(DB_PATH)} aylık konut satış kaydı güncellendi.')
     update_konut()
     update_enflasyon()
     update_makro()
