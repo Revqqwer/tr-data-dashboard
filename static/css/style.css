@@ -750,6 +750,23 @@ body.sidebar-collapsed .sb-toggle-btn svg { transform: rotate(180deg); }
 .housing-card-heading h3 { font-size: 15px; line-height: 1.35; font-weight: 650; color: var(--text); }
 .housing-card-heading p { font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-top: 4px; }
 .housing-province-label { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.housing-charts.grid-stack { display: block; padding: 0; margin: 0 -6px; }
+.housing-charts.grid-stack .housing-chart { position: absolute; height: auto; }
+.housing-charts.grid-stack .housing-card-heading { cursor: grab; user-select: none; flex-shrink: 0; flex-wrap: wrap; }
+.housing-charts.grid-stack .housing-card-heading:active { cursor: grabbing; }
+.housing-charts.grid-stack .housing-card-heading select { cursor: pointer; }
+.housing-charts.grid-stack .ui-resizable-e,
+.housing-charts.grid-stack .ui-resizable-w { width: 9px !important; }
+.housing-charts.grid-stack .ui-resizable-n,
+.housing-charts.grid-stack .ui-resizable-s { height: 9px !important; }
+.housing-charts.grid-stack .ui-resizable-e,
+.housing-charts.grid-stack .ui-resizable-w,
+.housing-charts.grid-stack .ui-resizable-n,
+.housing-charts.grid-stack .ui-resizable-s { background: var(--blue); opacity: 0; border-radius: 4px; }
+.housing-charts.grid-stack .grid-stack-item:hover > .ui-resizable-e,
+.housing-charts.grid-stack .grid-stack-item:hover > .ui-resizable-w,
+.housing-charts.grid-stack .grid-stack-item:hover > .ui-resizable-n,
+.housing-charts.grid-stack .grid-stack-item:hover > .ui-resizable-s { opacity: .22; }
 .housing-source { margin-top: 20px; line-height: 1.65; }
 .housing-source a { color: var(--blue); }
 @media (max-width: 1200px) { .housing-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

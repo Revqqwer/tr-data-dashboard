@@ -134,6 +134,45 @@ function makeChart(id, type, data, options, plugins) {
   return charts[id];
 }
 
+function initMacroChartGrids(page) {
+  document.querySelectorAll(`#page-${page} .housing-charts`).forEach((container, index) => {
+    const key = `${page}-charts-${index}`;
+    if (grids[key]) return;
+    let x = 0, y = 0;
+    for (const card of Array.from(container.children)) {
+      const wide = card.classList.contains('housing-chart-wide');
+      const width = wide ? 12 : 6;
+      const height = wide ? 6 : 5;
+      if (wide && x) { y += 5; x = 0; }
+      const item = document.createElement('div');
+      item.className = 'grid-stack-item';
+      for (const [name, value] of Object.entries({x, y, w: width, h: height, 'min-h': 4})) {
+        item.setAttribute(`gs-${name}`, value);
+      }
+      card.classList.add('grid-stack-item-content');
+      container.insertBefore(item, card);
+      item.appendChild(card);
+      x += width;
+      if (x === 12) { y += height; x = 0; }
+    }
+    container.classList.add('grid-stack');
+    grids[key] = GridStack.init({
+      column: 12,
+      columnOpts: {breakpoints: [{w: 768, c: 1}], layout: 'list'},
+      cellHeight: 68,
+      margin: 6,
+      animate: true,
+      float: false,
+      resizable: {handles: 'se, sw, ne, nw, e, w, n, s'},
+      draggable: {handle: '.housing-card-heading', cancel: 'select, option, button, input, label'},
+    }, container);
+    grids[key].on('resizestop', (_, el) => {
+      const id = el.querySelector('.chart-wrap')?.dataset.canvas;
+      if (charts[id]) charts[id].resize();
+    });
+  });
+}
+
 // Hangi sayfaların daha önce render edildiğini takip et
 const _pageRendered = {};
 
@@ -390,7 +429,17 @@ function dthChartOptions(unit='Mrd $') {
 }
 
 function dthLine(id,data,specs,unit='Mrd $',divisor=1000) {
-  makeChart(id,'line',{labels:data.map(row=>formatDateTR(row.tarih)),datasets:specs.map(([name,key,color])=>housingDataset(name,data.map(row=>dthScale(row[key],divisor)),color))},dthChartOptions(unit));
+  const rows=dthChartRange(data,specs.map(([,key])=>key));
+  makeChart(id,'line',{labels:rows.map(row=>formatDateTR(row.tarih)),datasets:specs.map(([name,key,color])=>housingDataset(name,rows.map(row=>dthScale(row[key],divisor)),color))},dthChartOptions(unit));
+}
+
+function dthChartRange(data, keys) {
+  const hasValue = row => keys.some(key => row[key] != null);
+  const first = data.findIndex(hasValue);
+  if (first < 0) return [];
+  let last = data.length - 1;
+  while (!hasValue(data[last])) last--;
+  return data.slice(first, last + 1);
 }
 
 function dthBarSeries(label,values,color,extra={}) {
@@ -485,11 +534,13 @@ function renderDthStocks(data) {
   dthLine('dthTLChart',data,[['TL mevduat','tl_mevduat',housingColors.teal],['YP mevduat · TL karşılığı','yp_mevduat_tl',housingColors.blue]],'Trilyon TL',1e9);
   const opts=dthChartOptions();opts.scales.x.stacked=true;opts.scales.y.stacked=true;opts.scales.y.beginAtZero=true;
   const breakdown=[['Dolar','usd',housingColors.blue],['Euro','eur',housingColors.teal],['Kıymetli maden','gold',housingColors.amber],['Diğer','other',housingColors.purple]];
-  makeChart('dthMixChart','bar',{labels:data.map(row=>formatDateTR(row.tarih)),datasets:breakdown.map(([name,key,color])=>dthBarSeries(name,data.map(row=>dthScale(row[key])),color))},opts);
+  const rows=dthChartRange(data,breakdown.map(([,key])=>key));
+  makeChart('dthMixChart','bar',{labels:rows.map(row=>formatDateTR(row.tarih)),datasets:breakdown.map(([name,key,color])=>dthBarSeries(name,rows.map(row=>dthScale(row[key])),color))},opts);
 }
 
 function renderDth() {
   if(!allDth.length)return;
+  initMacroChartGrids('dth');
   const data=dthDerived(allDth);
   const count=Number(document.getElementById('rangeSelect').value);
   const visible=count>0?data.slice(-count):data;
@@ -2402,6 +2453,7 @@ function renderHousingProvinceTrend() {
 
 function renderKonut() {
   if (!allKonut.length) return;
+  initMacroChartGrids('konut');
   const data = housingDerivedData(allKonut);
   const count = Number(document.getElementById('rangeSelectKonut').value);
   const visible = count > 0 ? data.slice(-count) : data;
