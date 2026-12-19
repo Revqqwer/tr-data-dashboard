@@ -9,6 +9,8 @@ import os
 import sqlite3
 import re
 import statistics
+import threading
+import functools
 
 try:
     from kap_funds import classify
@@ -65,7 +67,64 @@ def _misfiled(st, isin, canon, owner) -> bool:
     return bool(owner.get(isin)) and owner[isin] != st
 
 
+_MEMO, _MEMO_LOCK = {}, threading.Lock()
+
+
+def _db_stamp():
+    """Veri değişince önbellek düşsün: fon DB'si + TEFAS DB'sinin değişme zamanı."""
+    st = []
+    for pth in (DB_PATH, os.path.join(_ROOT, 'data', 'tefas.db')):
+        try:
+            st.append(os.path.getmtime(pth))
+        except OSError:
+            st.append(0)
+    return tuple(st)
+
+
+def _memo(fn):
+    """Web isteklerinde ağır hesaplar (tüm satırları temizleme, ortanca fiyatlar) her seferinde yeniden yapılıp
+    sunucu işçilerini dakikalarca meşgul etmesin: sonuç, veri değişene kadar bellekte tutulur. Aynı anda gelen
+    aynı istekler tek hesap bekler."""
+    @functools.wraps(fn)
+    def wrap(*a, **k):
+        key = (fn.__name__, a, tuple(sorted(k.items())))
+        stamp = _db_stamp()
+        with _MEMO_LOCK:
+            hit = _MEMO.get(key)
+            if hit and hit[0] == stamp and 'v' in hit[2]:
+                return hit[2]['v']
+            if not hit or hit[0] != stamp:
+                hit = (stamp, threading.Lock(), {})
+                _MEMO[key] = hit
+                if len(_MEMO) > 400:
+                    for old in list(_MEMO)[:100]:
+                        _MEMO.pop(old, None)
+        with hit[1]:
+            if 'v' not in hit[2]:
+                hit[2]['v'] = fn(*a, **k)
+            return hit[2]['v']
+    return wrap
+
+
+_CLEAN = {}
+
+
 def _clean_holdings(con):
+    """Önbellekli: veri değişmedikçe tekrar hesaplanmaz (bkz. _clean_holdings_raw)."""
+    stamp = _db_stamp()
+    with _MEMO_LOCK:
+        c = _CLEAN.get('v')
+        if c and c[0] == stamp:
+            _clean_holdings.raw, _clean_holdings.misfiled = c[2], c[3]
+            return c[1]
+    H, PX = _clean_holdings_raw(con)
+    with _MEMO_LOCK:
+        _CLEAN['v'] = (stamp, (H, PX), _clean_holdings_raw.raw, _clean_holdings_raw.misfiled)
+    _clean_holdings.raw, _clean_holdings.misfiled = _clean_holdings_raw.raw, _clean_holdings_raw.misfiled
+    return H, PX
+
+
+def _clean_holdings_raw(con):
     """KAP satırlarını hesaba uygun hale getirir:
     - vadeli işlem (TÜREV 'Kısa/Uzun') satırları hisse sanılmasın diye atılır,
     - bir hissenin o dönemki fonlar arası ORTANCA fiyatı (değer/lot) hesaplanır,
@@ -74,7 +133,7 @@ def _clean_holdings(con):
     raw, vals = [], {}
     rows = con.execute('SELECT fund_code, period, stock, lots, value, name, isin FROM kap_holdings WHERE lots>0').fetchall()
     canon, owner = _canonical_isins(rows), _isin_owner(rows)
-    _clean_holdings.misfiled = lambda st, isin: _misfiled(st, isin, canon, owner)
+    _clean_holdings_raw.misfiled = lambda st, isin: _misfiled(st, isin, canon, owner)
     for fc, per, st, l, v, nm, isin in rows:
         if st in _FUT_CODES or 'VADEL' in (nm or '').upper():
             continue
@@ -114,7 +173,7 @@ def _clean_holdings(con):
         d[st] = d.get(st, 0.0) + l
         x = R.setdefault((fc, per), {}).setdefault(st, [0.0, 0.0, False])
         x[0] += lr; x[1] += v or 0.0; x[2] = x[2] or fixed
-    _clean_holdings.raw = R
+    _clean_holdings_raw.raw = R
     PX = {}
     for (per, st), m in sorted(med.items()):
         PX.setdefault(st, []).append((per, m, len(vals[(per, st)])))
@@ -450,6 +509,7 @@ def months() -> dict:
 _KNOWN_FORMAT_GAP = {'KUB', 'NVT'}
 
 
+@_memo
 def coverage() -> dict:
     """Kapsam özeti: KAP'ta taranan fonlar ve rapor sayıları (sayfadaki bilgi notu için)."""
     con = _con()
@@ -482,6 +542,7 @@ def _periods(con) -> list:
     return [r[0] for r in con.execute('SELECT DISTINCT period FROM kap_reports ORDER BY period DESC')]
 
 
+@_memo
 def stock_list(period: str = None) -> list:
     """Seçili dönemde en az bir fonun taşıdığı hisseler (arama listesi): kod, ad, fon sayısı."""
     con = _con()
@@ -500,6 +561,7 @@ def stock_list(period: str = None) -> list:
         con.close()
 
 
+@_memo
 def stock_detail(code: str, period: str = None, scope: str = 'monthly') -> dict:
     """Bir hisseyi hangi fonlar taşıyor + önceki aya göre değişim + aylık toplam seri."""
     code = (code or '').strip().upper()
@@ -557,6 +619,7 @@ def stock_detail(code: str, period: str = None, scope: str = 'monthly') -> dict:
         con.close()
 
 
+@_memo
 def top_moves(period: str = None, limit: int = 25, cls: str = None, q: str = None, scope: str = 'monthly') -> dict:
     """
     Dönem içinde fonların en çok aldığı / sattığı hisseler.
@@ -617,6 +680,7 @@ def _fund_sizes(con, per: str) -> dict:
     return out
 
 
+@_memo
 def big_moves(period: str = None, min_pct: float = 10.0, min_tl: float = 1e6, cls: str = None, q: str = None,
               limit: int = 300, scope: str = 'monthly') -> dict:
     """
@@ -702,6 +766,7 @@ def big_moves(period: str = None, min_pct: float = 10.0, min_tl: float = 1e6, cl
         con.close()
 
 
+@_memo
 def class_funds(cls: str, period: str = None, scope: str = 'monthly') -> dict:
     """Bir sınıftaki fonlar: KAP'taki toplam, raporu olanlar ve hisse portföyü okunanlar (liste + sayaçlar)."""
     if scope == 'asof':
@@ -764,6 +829,7 @@ def fund_search(q: str, limit: int = 30, cls: str = None) -> list:
         con.close()
 
 
+@_memo
 def fund_detail(code: str, period: str = None) -> dict:
     code = (code or '').strip().upper()
     con = _con()
