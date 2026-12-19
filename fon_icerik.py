@@ -177,7 +177,8 @@ def _aggregate_moves(con, pairs, per, limit, qq):
             'bought': bought, 'sold': sold}
 
 
-_JUNK_NAME = re.compile(r'V[İI]OP|TEM[İI]NAT|\bTEM\.|LBMA|XAU|XAG|KAYD[İI]|\(GR\)|FONU\b|^\W', re.I)
+_JUNK_NAME = re.compile(r'V[İI]OP|TEM[İI]NAT|\bTEM\.|LBMA|XAU|XAG|KAYD[İI]|\(GR\)|^\W', re.I)
+_NAME_FIX = {'ALTIN': 'Darphane Altın Sertifikası'}
 _NAME_CACHE = {'key': None, 'map': {}}
 
 
@@ -199,6 +200,7 @@ def _stock_names(con) -> dict:
         nm, n = x
         return (not any(ch in nm for ch in '\ufffd\ufffe'), n >= 2, len(nm))
     out = {st: max(c.items(), key=score)[0] for st, c in cnt.items()}
+    out.update(_NAME_FIX)
     _NAME_CACHE.update(key=key, map=out)
     return out
 
