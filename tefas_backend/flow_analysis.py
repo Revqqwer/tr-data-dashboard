@@ -379,7 +379,60 @@ def asset_class_history(
                 row[ac] = round(v, 0)
         result.append(row)
 
+    # TEFAS'tan kalıcı olarak kaybolan fonların son büyüklüğü, kaybolduğu gün ayrı kalem olarak çıkış
+    gone = vanished_fund_outflows(session, min_date, max_date, fund_type=fund_type, codes=cat_codes)
+    for row in result:
+        v = gone.get(row["date"])
+        if v:
+            row[VANISHED_KEY] = round(-v, 0)
+            row["total"] -= v
+
     return result
+
+
+VANISHED_KEY = "Kapanan / TEFAS'tan çıkan"
+
+
+def vanished_fund_outflows(session: Session, start: datetime.date, end: datetime.date,
+                           fund_type: Optional[str] = None, codes: Optional[set] = None,
+                           grace_days: int = 5) -> dict[str, float]:
+    """{tarih: tutar} — [start, end] içinde TEFAS'tan kalıcı olarak kaybolan fonların son pozitif büyüklüğü.
+
+    Fon, son fiyat/büyüklük>0 satırından sonraki işlem gününde kaybolmuş sayılır; son `grace_days` işlem
+    gününde hiç satırı yoksa "kalıcı" kabul edilir. Durdurulup listede kalan fonlar (ör. Tera) bu kapsama girmez.
+    """
+    import bisect
+    lo = start - datetime.timedelta(days=15)
+    q = select(FundDaily.trade_date, FundDaily.code, FundDaily.price, FundDaily.aum, FundDaily.fund_type).where(
+        FundDaily.trade_date >= lo)
+    info: dict[str, list] = {}
+    all_dates: set = set()
+    for td, code, px, aum, ft in session.exec(q):
+        all_dates.add(td)
+        if codes is not None and code not in codes:
+            continue
+        if fund_type and (ft or '').upper() != fund_type.upper():
+            continue
+        i = info.setdefault(code, [td, None, 0.0])
+        if td > i[0]:
+            i[0] = td
+        if px and px > 0 and aum and aum > 0 and (i[1] is None or td > i[1]):
+            i[1], i[2] = td, aum
+    ds = sorted(all_dates)
+    if len(ds) <= grace_days:
+        return {}
+    cut = ds[-1 - grace_days]
+    out: dict[str, float] = {}
+    for code, (last_seen, last_pos, aum) in info.items():
+        if last_seen > cut or last_pos is None or aum < 1e6:
+            continue
+        j = bisect.bisect_right(ds, last_pos)
+        if j >= len(ds):
+            continue
+        d = ds[j]
+        if start <= d <= end:
+            out[str(d)] = out.get(str(d), 0.0) + aum
+    return out
 
 
 def category_history(
