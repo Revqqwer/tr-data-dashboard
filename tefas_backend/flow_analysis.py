@@ -268,7 +268,8 @@ def asset_class_history(
     """Aynı aralık hem grafik (history) hem tablo (asset_class_flow_range) için istenir;
     uzun aralık ~1 dk sürdüğü için süreç içinde son işlem tarihine bağlı tutulur."""
     from tefas_backend.resp_cache import last_trade_date
-    key = (days, fund_type, category, start_date, end_date, last_trade_date())
+    rng = (start_date, end_date) if (start_date and end_date) else (days,)   # aralık verilince days önemsiz
+    key = (rng, fund_type, category, last_trade_date())
     hit = _HIST_MEMO.get(key)
     if hit is None:
         hit = _asset_class_history(session, days, fund_type, category, start_date, end_date)
