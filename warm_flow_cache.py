@@ -71,6 +71,11 @@ def warm(log=print):
         else:
             hit("/api/leaderboard?" + _qs(limit="50", start=s, end=e))
 
+    # İstatistikler — BIST'i geçen hisse yoğun fonlar (varsayılan 90G) + Fon Ara listesi
+    for d in ["90", "30", "7", "14", "all"]:
+        hit("/api/stats/beat-bist?" + _qs(days=d))
+    hit("/api/funds")
+
     log(f"Akış önbelleği ısıtıldı: {time.time() - t0:.0f} sn")
 
 

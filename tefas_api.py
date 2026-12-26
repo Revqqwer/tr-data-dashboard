@@ -797,6 +797,7 @@ def stats_fund_codes(db):
 
 
 @tefas_bp.route("/api/stats/fund-return")
+@_flow_cache("fund_ret")
 def stats_fund_return():
     """Tek fonun seçili dönemdeki günlük kümülatif getirisi + aynı dönem BIST100 (İstatistikler'de fona tıklayınca).
     Fon NAV[D] ile BIST'in bir önceki işlem günü kapanışı eşlenir (beat-bist ile aynı kural)."""
@@ -853,6 +854,7 @@ def stats_fund_analysis():
 
 
 @tefas_bp.route("/api/stats/beat-bist")
+@_flow_cache("beat_bist")
 def stats_beat_bist():
     """Seçilen dönemde BIST100'ün getirisini geçen Hisse Yoğun fon sayısı serisi + liste."""
     err = _auth()
@@ -1019,6 +1021,7 @@ def stats_beat_bist():
 # Tekil fon akış serisi
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/funds/<code>/flow")
+@_flow_cache("fund_flow")
 def fund_flow(code: str):
     err = _auth()
     if err:
@@ -1088,6 +1091,7 @@ def fund_flow(code: str):
 # Tekil fon metadata
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/funds/<code>")
+@_flow_cache("fund_meta")
 def fund_meta(code: str):
     err = _auth()
     if err:
@@ -1123,6 +1127,7 @@ def fund_meta(code: str):
 # Portföy dağılımı (composition)
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/funds/<code>/composition")
+@_flow_cache("fund_comp")
 def fund_composition_route(code: str):
     err = _auth()
     if err:
@@ -1166,6 +1171,7 @@ def fund_composition_route(code: str):
 # Tüm fonlar listesi
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/funds")
+@_flow_cache("funds")
 def funds_list():
     err = _auth()
     if err:
