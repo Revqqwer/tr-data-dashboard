@@ -18,6 +18,40 @@ from tefas_backend import flow_analysis as fa
 
 tefas_bp = Blueprint("tefas", __name__)
 
+
+# ---------------------------------------------------------------------------
+# Para akışı yanıt önbelleği (disk, son işlem tarihine bağlı) — bkz. tefas_backend/resp_cache.py
+# ---------------------------------------------------------------------------
+from functools import wraps as _wraps
+from tefas_backend import resp_cache as _rc
+
+
+class _NoCache(Exception):
+    def __init__(self, resp):
+        self.resp = resp
+
+
+def _flow_cache(name):
+    def deco(fn):
+        @_wraps(fn)
+        def wrapper(*a, **kw):
+            args = request.args.to_dict()
+            args.update({f"_{k}": v for k, v in kw.items()})
+
+            def compute():
+                resp = fn(*a, **kw)
+                if isinstance(resp, tuple) or getattr(resp, "status_code", 200) != 200:
+                    raise _NoCache(resp)
+                return resp.get_json()
+            try:
+                data, _ = _rc.get_or_compute(name, args, compute)
+            except _NoCache as e:
+                return e.resp
+            return jsonify(data)
+        return wrapper
+    return deco
+
+
 # DB tablolarını oluştur (uygulama başlarken çağrılır)
 try:
     init_db()
@@ -108,6 +142,7 @@ def _serialize(obj):
 # Mevcut tarihler listesi (frontend tarih seçici için)
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/flow/available-dates")
+@_flow_cache("dates")
 def available_dates():
     err = _auth()
     if err:
@@ -154,6 +189,7 @@ def _closed_funds(db) -> set:
 
 
 @tefas_bp.route("/api/leaderboard")
+@_flow_cache("leaderboard")
 def leaderboard():
     err = _auth()
     if err:
@@ -1161,6 +1197,7 @@ def funds_list():
 # Kategori bazlı akış
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/categories")
+@_flow_cache("categories")
 def categories():
     err = _auth()
     if err:
@@ -1188,6 +1225,7 @@ def categories():
 # Varlık sınıfı akışı
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/flow/asset-class")
+@_flow_cache("ac")
 def asset_class_flow():
     err = _auth()
     if err:
@@ -1216,6 +1254,7 @@ def asset_class_flow():
 # Varlık sınıfı × fon tipi breakdown
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/flow/asset-class/by-fund-type")
+@_flow_cache("ac_ft")
 def asset_class_by_fund_type():
     err = _auth()
     if err:
@@ -1234,6 +1273,7 @@ def asset_class_by_fund_type():
 # Varlık sınıfı katkı fonları
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/flow/asset-class/contributors")
+@_flow_cache("ac_contrib")
 def asset_class_contributors():
     err = _auth()
     if err:
@@ -1267,6 +1307,7 @@ def asset_class_contributors():
 # Varlık sınıfı tarihsel seri
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/flow/asset-class/history")
+@_flow_cache("ac_hist")
 def asset_class_history():
     err = _auth()
     if err:
@@ -1281,27 +1322,17 @@ def asset_class_history():
     with Session(engine) as db:
         s = _parse_date(start_str)
         e = _parse_date(end_str)
-        last = db.exec(select(func.max(FundFlow.trade_date))).first()
-        key = (days, fund_type, category, s, e, last)
-        hit = _AC_HIST_CACHE.get(key)
-        if hit is None:                     # uzun aralıklar ~1 dk sürüyor → son tarih değişene kadar önbellek
-            hit = fa.asset_class_history(
-                db, days=days, fund_type=fund_type, category=category,
-                start_date=s, end_date=e,
-            )
-            if len(_AC_HIST_CACHE) > 64:
-                _AC_HIST_CACHE.clear()
-            _AC_HIST_CACHE[key] = hit
-        return jsonify(hit)
-
-
-_AC_HIST_CACHE: dict = {}
+        return jsonify(fa.asset_class_history(
+            db, days=days, fund_type=fund_type, category=category,
+            start_date=s, end_date=e,
+        ))
 
 
 # ---------------------------------------------------------------------------
 # Kategori tarihsel seri
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/flow/category/history")
+@_flow_cache("cat_hist")
 def category_history():
     err = _auth()
     if err:
@@ -1327,6 +1358,7 @@ def category_history():
 # Kategori top fonları
 # ---------------------------------------------------------------------------
 @tefas_bp.route("/api/flow/category/top-funds")
+@_flow_cache("cat_top")
 def category_top_funds():
     err = _auth()
     if err:

@@ -78,4 +78,11 @@ try:
 except Exception as e:
     log.exception("Fon analizi hatası: %s", e)
 
+# ── Para akışı sayfaları: sık aralıkları önceden hesapla (açılış hızlı olsun) ──
+try:
+    import warm_flow_cache
+    warm_flow_cache.warm(log=log.info)
+except Exception as e:
+    log.exception("Akış önbelleği hatası: %s", e)
+
 log.info("=== Tamamlandı ===")

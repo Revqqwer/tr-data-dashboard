@@ -254,7 +254,31 @@ def category_asset_breakdown(
     }
 
 
+_HIST_MEMO: dict = {}
+
+
 def asset_class_history(
+    session: Session,
+    days: int = 30,
+    fund_type: Optional[str] = None,
+    category: Optional[str] = None,
+    start_date: Optional[datetime.date] = None,
+    end_date: Optional[datetime.date] = None,
+) -> list[dict]:
+    """Aynı aralık hem grafik (history) hem tablo (asset_class_flow_range) için istenir;
+    uzun aralık ~1 dk sürdüğü için süreç içinde son işlem tarihine bağlı tutulur."""
+    from tefas_backend.resp_cache import last_trade_date
+    key = (days, fund_type, category, start_date, end_date, last_trade_date())
+    hit = _HIST_MEMO.get(key)
+    if hit is None:
+        hit = _asset_class_history(session, days, fund_type, category, start_date, end_date)
+        if len(_HIST_MEMO) > 32:
+            _HIST_MEMO.clear()
+        _HIST_MEMO[key] = hit
+    return [dict(r) for r in hit]
+
+
+def _asset_class_history(
     session: Session,
     days: int = 30,
     fund_type: Optional[str] = None,
